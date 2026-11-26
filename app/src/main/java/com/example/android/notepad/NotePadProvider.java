@@ -63,7 +63,7 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
     /**
      * The database version
      */
-    private static final int DATABASE_VERSION = 2;
+    private static final int DATABASE_VERSION = 5;
 
     /**
      * A projection map used to select columns from the database
@@ -156,6 +156,15 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
                 NotePad.Notes.COLUMN_NAME_MODIFICATION_DATE,
                 NotePad.Notes.COLUMN_NAME_MODIFICATION_DATE);
 
+        sNotesProjectionMap.put(NotePad.Notes.COLUMN_NAME_CATEGORY,
+                NotePad.Notes.COLUMN_NAME_CATEGORY);
+        sNotesProjectionMap.put(NotePad.Notes.COLUMN_NAME_PINNED,
+                NotePad.Notes.COLUMN_NAME_PINNED);
+        for (String column : new String[]{NotePad.Notes.COLUMN_NAME_FOLDER, NotePad.Notes.COLUMN_NAME_PRIORITY,
+                NotePad.Notes.COLUMN_NAME_TAGS, NotePad.Notes.COLUMN_NAME_LOCKED}) {
+            sNotesProjectionMap.put(column, column);
+        }
+
         /*
          * Creates an initializes a projection map for handling Live Folders
          */
@@ -196,29 +205,50 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
                    + NotePad.Notes.COLUMN_NAME_TITLE + " TEXT,"
                    + NotePad.Notes.COLUMN_NAME_NOTE + " TEXT,"
                    + NotePad.Notes.COLUMN_NAME_CREATE_DATE + " INTEGER,"
-                   + NotePad.Notes.COLUMN_NAME_MODIFICATION_DATE + " INTEGER"
+                   + NotePad.Notes.COLUMN_NAME_MODIFICATION_DATE + " INTEGER,"
+                   + NotePad.Notes.COLUMN_NAME_CATEGORY + " TEXT NOT NULL DEFAULT '',"
+                   + NotePad.Notes.COLUMN_NAME_PINNED + " INTEGER NOT NULL DEFAULT 0"
                    + ");");
+           addFolders(db);
+           addTrash(db);
        }
 
-       /**
-        *
-        * Demonstrates that the provider must consider what happens when the
-        * underlying datastore is changed. In this sample, the database is upgraded the database
-        * by destroying the existing data.
-        * A real application should upgrade the database in place.
-        */
        @Override
        public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+           // A second helper may have completed the upgrade while this connection waited for the write lock.
+           oldVersion = Math.max(oldVersion, db.getVersion());
+           if (oldVersion < 3) {
+               db.execSQL("ALTER TABLE " + NotePad.Notes.TABLE_NAME + " ADD COLUMN "
+                       + NotePad.Notes.COLUMN_NAME_CATEGORY + " TEXT NOT NULL DEFAULT ''");
+               db.execSQL("ALTER TABLE " + NotePad.Notes.TABLE_NAME + " ADD COLUMN "
+                       + NotePad.Notes.COLUMN_NAME_PINNED + " INTEGER NOT NULL DEFAULT 0");
+           }
+           if (oldVersion < 4) {
+               addFolders(db);
+           }
+           if (oldVersion < 5) {
+               addTrash(db);
+           }
+       }
 
-           // Logs that the database is being upgraded
-           Log.w(TAG, "Upgrading database from version " + oldVersion + " to "
-                   + newVersion + ", which will destroy all old data");
+       private static void addTrash(SQLiteDatabase db) {
+           db.execSQL("ALTER TABLE notes ADD COLUMN deleted_at INTEGER NOT NULL DEFAULT 0");
+           db.execSQL("CREATE INDEX notes_deleted_at ON notes(deleted_at)");
+           DocumentStore.createTable(db);
+       }
 
-           // Kills the table and existing data
-           db.execSQL("DROP TABLE IF EXISTS notes");
-
-           // Recreates the database with a new version
-           onCreate(db);
+       private static void addFolders(SQLiteDatabase db) {
+           db.execSQL("ALTER TABLE notes ADD COLUMN folder_id INTEGER NOT NULL DEFAULT 0");
+           db.execSQL("ALTER TABLE notes ADD COLUMN priority INTEGER NOT NULL DEFAULT 0");
+           db.execSQL("ALTER TABLE notes ADD COLUMN tags TEXT NOT NULL DEFAULT ''");
+           db.execSQL("ALTER TABLE notes ADD COLUMN locked INTEGER NOT NULL DEFAULT 0");
+           FolderStore.createTable(db);
+           db.execSQL("INSERT OR IGNORE INTO folders(name) SELECT DISTINCT TRIM(category)"
+                   + " FROM notes WHERE TRIM(category) <> '' ORDER BY TRIM(category)");
+           db.execSQL("UPDATE notes SET folder_id=COALESCE((SELECT _id FROM folders"
+                   + " WHERE parent_id=0 AND name=TRIM(notes.category)),0),"
+                   + " category=COALESCE((SELECT name FROM folders"
+                   + " WHERE parent_id=0 AND name=TRIM(notes.category)),'')");
        }
    }
 
@@ -255,6 +285,7 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
        // Constructs a new query builder and sets its table name
        SQLiteQueryBuilder qb = new SQLiteQueryBuilder();
        qb.setTables(NotePad.Notes.TABLE_NAME);
+       qb.appendWhere(NoteTrash.ACTIVE);
 
        /**
         * Choose the projection and adjust the "where" clause based on URI pattern-matching.
@@ -272,7 +303,7 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
            case NOTE_ID:
                qb.setProjectionMap(sNotesProjectionMap);
                qb.appendWhere(
-                   NotePad.Notes._ID +    // the name of the ID column
+                   " AND " + NotePad.Notes._ID +    // the name of the ID column
                    "=" +
                    // the position of the note ID itself in the incoming URI
                    uri.getPathSegments().get(NotePad.Notes.NOTE_ID_PATH_POSITION));
@@ -281,6 +312,7 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
            case LIVE_FOLDER_NOTES:
                // If the incoming URI is from a live folder, chooses the live folder projection.
                qb.setProjectionMap(sLiveFolderProjectionMap);
+               qb.appendWhere(" AND " + NotePad.Notes.COLUMN_NAME_LOCKED + "=0");
                break;
 
            default:
@@ -288,6 +320,23 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
                throw new IllegalArgumentException("Unknown URI " + uri);
        }
 
+
+       if (android.os.Binder.getCallingUid() != android.os.Process.myUid()) {
+           if (sUriMatcher.match(uri) != NOTE_ID) {
+               throw new SecurityException("Only individual notes can be shared");
+           }
+           qb.appendWhere(" AND " + NotePad.Notes.COLUMN_NAME_LOCKED + "=0");
+           if (projection != null) {
+               for (String column : projection) {
+                   if (!sNotesProjectionMap.containsKey(column)) {
+                       throw new IllegalArgumentException("Unknown column: " + column);
+                   }
+               }
+           }
+           selection = null;
+           selectionArgs = null;
+           sortOrder = null;
+       }
 
        String orderBy;
        // If no sort order is specified, uses the default
@@ -425,7 +474,7 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
                     uri,                    // The URI of a note
                     READ_NOTE_PROJECTION,   // Gets a projection containing the note's ID, title,
                                             // and contents
-                    null,                   // No WHERE clause, get all matching records
+                    NotePad.Notes.COLUMN_NAME_LOCKED + "=0",
                     null,                   // Since there is no WHERE clause, no selection criteria
                     null                    // Use the default sort order (modification date,
                                             // descending
@@ -544,13 +593,15 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
         SQLiteDatabase db = mOpenHelper.getWritableDatabase();
 
         // Performs the insert and returns the ID of the new note.
-        long rowId = db.insert(
-            NotePad.Notes.TABLE_NAME,        // The table to insert into.
-            NotePad.Notes.COLUMN_NAME_NOTE,  // A hack, SQLite sets this column value to null
-                                             // if values is empty.
-            values                           // A map of column names, and the values to insert
-                                             // into the columns.
-        );
+        long rowId;
+        db.beginTransaction();
+        try {
+            resolveFolder(db, values);
+            rowId = db.insertOrThrow(NotePad.Notes.TABLE_NAME, null, values);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
 
         // If the insert succeeded, the row ID exists.
         if (rowId > 0) {
@@ -581,67 +632,10 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
      */
     @Override
     public int delete(Uri uri, String where, String[] whereArgs) {
-
-        // Opens the database object in "write" mode.
-        SQLiteDatabase db = mOpenHelper.getWritableDatabase();
-        String finalWhere;
-
-        int count;
-
-        // Does the delete based on the incoming URI pattern.
-        switch (sUriMatcher.match(uri)) {
-
-            // If the incoming pattern matches the general pattern for notes, does a delete
-            // based on the incoming "where" columns and arguments.
-            case NOTES:
-                count = db.delete(
-                    NotePad.Notes.TABLE_NAME,  // The database table name
-                    where,                     // The incoming where clause column names
-                    whereArgs                  // The incoming where clause values
-                );
-                break;
-
-                // If the incoming URI matches a single note ID, does the delete based on the
-                // incoming data, but modifies the where clause to restrict it to the
-                // particular note ID.
-            case NOTE_ID:
-                /*
-                 * Starts a final WHERE clause by restricting it to the
-                 * desired note ID.
-                 */
-                finalWhere =
-                        NotePad.Notes._ID +                              // The ID column name
-                        " = " +                                          // test for equality
-                        uri.getPathSegments().                           // the incoming note ID
-                            get(NotePad.Notes.NOTE_ID_PATH_POSITION)
-                ;
-
-                // If there were additional selection criteria, append them to the final
-                // WHERE clause
-                if (where != null) {
-                    finalWhere = finalWhere + " AND " + where;
-                }
-
-                // Performs the delete.
-                count = db.delete(
-                    NotePad.Notes.TABLE_NAME,  // The database table name.
-                    finalWhere,                // The final WHERE clause
-                    whereArgs                  // The incoming where clause values.
-                );
-                break;
-
-            // If the incoming pattern is invalid, throws an exception.
-            default:
-                throw new IllegalArgumentException("Unknown URI " + uri);
-        }
-
-        /*Gets a handle to the content resolver object for the current context, and notifies it
-         * that the incoming URI changed. The object passes this along to the resolver framework,
-         * and observers that have registered themselves for the provider are notified.
-         */
-        getContext().getContentResolver().notifyChange(uri, null);
-
-        // Returns the number of rows deleted.
+        ContentValues deleted = new ContentValues(1);
+        deleted.put(NotePad.Notes.COLUMN_NAME_DELETED, System.currentTimeMillis());
+        int count = updateRows(mOpenHelper.getWritableDatabase(), uri, deleted, where, whereArgs);
+        if (count > 0) getContext().getContentResolver().notifyChange(uri, null);
         return count;
     }
 
@@ -667,9 +661,44 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
      */
     @Override
     public int update(Uri uri, ContentValues values, String where, String[] whereArgs) {
+        values = new ContentValues(values);
+        if (values.containsKey(NotePad.Notes.COLUMN_NAME_TITLE)
+                || values.containsKey(NotePad.Notes.COLUMN_NAME_NOTE)
+                || values.containsKey(NotePad.Notes.COLUMN_NAME_CATEGORY)) {
+            if (!values.containsKey(NotePad.Notes.COLUMN_NAME_MODIFICATION_DATE)) {
+                values.put(NotePad.Notes.COLUMN_NAME_MODIFICATION_DATE, System.currentTimeMillis());
+            }
+        }
 
         // Opens the database object in "write" mode.
         SQLiteDatabase db = mOpenHelper.getWritableDatabase();
+        int count;
+        db.beginTransaction();
+        try {
+            resolveFolder(db, values);
+            count = updateRows(db, uri, values, where, whereArgs);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        if (count > 0) {
+            getContext().getContentResolver().notifyChange(uri, null);
+        }
+        return count;
+    }
+
+    private static void resolveFolder(SQLiteDatabase db, ContentValues values) {
+        if (values.containsKey(NotePad.Notes.COLUMN_NAME_FOLDER)) {
+            Long id = values.getAsLong(NotePad.Notes.COLUMN_NAME_FOLDER);
+            FolderStore.fillNoteFolder(db, values, id == null ? FolderStore.ROOT : id);
+        } else if (values.containsKey(NotePad.Notes.COLUMN_NAME_CATEGORY)) {
+            long folder = FolderStore.legacyFolder(db, values.getAsString(NotePad.Notes.COLUMN_NAME_CATEGORY));
+            FolderStore.fillNoteFolder(db, values, folder);
+        }
+    }
+
+    private static int updateRows(SQLiteDatabase db, Uri uri, ContentValues values, String where, String[] whereArgs) {
+        where = where == null ? NoteTrash.ACTIVE : NoteTrash.ACTIVE + " AND (" + where + ")";
         int count;
         String finalWhere;
 
@@ -693,8 +722,6 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
             // data, but modifies the where clause to restrict it to the particular note ID.
             case NOTE_ID:
                 // From the incoming URI, get the note ID
-                String noteId = uri.getPathSegments().get(NotePad.Notes.NOTE_ID_PATH_POSITION);
-
                 /*
                  * Starts creating the final WHERE clause by restricting it to the incoming
                  * note ID.
@@ -709,7 +736,7 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
                 // If there were additional selection criteria, append them to the final WHERE
                 // clause
                 if (where !=null) {
-                    finalWhere = finalWhere + " AND " + where;
+                    finalWhere += " AND (" + where + ")";
                 }
 
 
@@ -728,13 +755,6 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
                 throw new IllegalArgumentException("Unknown URI " + uri);
         }
 
-        /*Gets a handle to the content resolver object for the current context, and notifies it
-         * that the incoming URI changed. The object passes this along to the resolver framework,
-         * and observers that have registered themselves for the provider are notified.
-         */
-        getContext().getContentResolver().notifyChange(uri, null);
-
-        // Returns the number of rows updated.
         return count;
     }
 

@@ -150,5 +150,13 @@ public final class NotePad {
          * <P>Type: INTEGER (long from System.curentTimeMillis())</P>
          */
         public static final String COLUMN_NAME_MODIFICATION_DATE = "modified";
+
+        public static final String COLUMN_NAME_CATEGORY = "category";
+        public static final String COLUMN_NAME_FOLDER = "folder_id";
+        public static final String COLUMN_NAME_PRIORITY = "priority";
+        public static final String COLUMN_NAME_TAGS = "tags";
+        public static final String COLUMN_NAME_LOCKED = "locked";
+        public static final String COLUMN_NAME_DELETED = "deleted_at";
+        public static final String COLUMN_NAME_PINNED = "pinned";
     }
 }

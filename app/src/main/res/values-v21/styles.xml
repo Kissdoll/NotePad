@@ -1,0 +1,8 @@
+<resources>
+    <style name="NotePadTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:statusBarColor">@color/accent_pressed</item>
+        <item name="android:navigationBarColor">@color/ink</item>
+    </style>
+</resources>

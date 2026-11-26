@@ -32,3 +32,8 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Live2D files downloaded separately under Live2D's license
+/app/src/main/assets/live2d/models/
+/app/src/main/assets/live2d/vendor/live2dcubismcore.min.js
+/docs/screenshots/live2d-avatar-gallery.png

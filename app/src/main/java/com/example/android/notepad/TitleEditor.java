@@ -72,6 +72,10 @@ public class TitleEditor extends Activity {
         // Get the Intent that activated this Activity, and from it get the URI of the note whose
         // title we need to edit.
         mUri = getIntent().getData();
+        if (!NoteStore.isNoteUri(mUri)) {
+            finish();
+            return;
+        }
 
         /*
          * Using the URI passed in with the triggering Intent, gets the note.
@@ -85,7 +89,7 @@ public class TitleEditor extends Activity {
         mCursor = managedQuery(
             mUri,        // The URI for the note that is to be retrieved.
             PROJECTION,  // The columns to retrieve
-            null,        // No selection criteria are used, so no where columns are needed.
+            NotePad.Notes.COLUMN_NAME_LOCKED + "=0",
             null,        // No where columns are used, so no where values are needed.
             null         // No sort order is needed.
         );
@@ -110,7 +114,10 @@ public class TitleEditor extends Activity {
 
             // The Cursor was just retrieved, so its index is set to one record *before* the first
             // record retrieved. This moves it to the first record.
-            mCursor.moveToFirst();
+            if (!mCursor.moveToFirst()) {
+                finish();
+                return;
+            }
 
             // Displays the current title text in the EditText object.
             mText.setText(mCursor.getString(COLUMN_INDEX_TITLE));
@@ -135,7 +142,7 @@ public class TitleEditor extends Activity {
         // Verifies that the query made in onCreate() actually worked. If it worked, then the
         // Cursor object is not null. If it is *empty*, then mCursor.getCount() == 0.
 
-        if (mCursor != null) {
+        if (mCursor != null && mCursor.getCount() > 0) {
 
             // Creates a values map for updating the provider.
             ContentValues values = new ContentValues();
@@ -154,7 +161,7 @@ public class TitleEditor extends Activity {
             getContentResolver().update(
                 mUri,    // The URI for the note to update.
                 values,  // The values map containing the columns to update and the values to use.
-                null,    // No selection criteria is used, so no "where" columns are needed.
+                NotePad.Notes.COLUMN_NAME_LOCKED + "=0",
                 null     // No "where" columns are used, so no "where" values are needed.
             );
 

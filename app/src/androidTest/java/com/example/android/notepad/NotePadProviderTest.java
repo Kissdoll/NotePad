@@ -119,15 +119,17 @@ public class NotePadProviderTest extends ProviderTestCase2<NotePadProvider> {
          * a database object from the helper.
          */
         mDb = getProvider().getOpenHelperForTest().getWritableDatabase();
+        // ProviderTestCase2 isolates the database from the app, but reuses it across test methods.
+        mDb.delete(NotePad.Notes.TABLE_NAME, null, null);
     }
 
-    /*
-     *  This method is called after each test method, to clean up the current fixture. Since
-     *  this sample test case runs in an isolated context, no cleanup is necessary.
-     */
     @Override
     protected void tearDown() throws Exception {
-        super.tearDown();
+        try {
+            getProvider().getOpenHelperForTest().close();
+        } finally {
+            super.tearDown();
+        }
     }
 
     /*

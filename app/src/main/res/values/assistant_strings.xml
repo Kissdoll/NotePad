@@ -1,0 +1,91 @@
+<resources>
+    <item type="id" name="tab_notes" />
+    <item type="id" name="tab_tasks" />
+    <item type="id" name="tab_assistant" />
+    <item type="id" name="tab_profile" />
+    <item type="id" name="assistant_input" />
+    <item type="id" name="assistant_send" />
+    <item type="id" name="home_assistant" />
+    <string name="tab_notes">笔记</string>
+    <string name="tab_tasks">待办</string>
+    <string name="tab_assistant">AI语音助手</string>
+    <string name="tab_profile">我的</string>
+    <string name="folder_none">无文件夹</string>
+    <string name="task_count">%1$d 条待办</string>
+    <string name="task_empty">无待办</string>
+    <string name="task_add">新建待办</string>
+    <string name="task_edit">编辑待办</string>
+    <string name="task_delete">删除待办</string>
+    <string name="task_hint">输入待办事项</string>
+    <string name="task_search">搜索待办</string>
+    <string name="task_clear_search">清除待办筛选</string>
+    <string name="task_search_hint">输入待办关键词</string>
+    <string name="task_sort">待办排序</string>
+    <string name="task_deadline_first">按截止日期</string>
+    <string name="task_newest_first">按新建顺序</string>
+    <string name="task_due">设置截止日</string>
+    <string name="task_no_due">清除日期</string>
+    <string name="task_date_pattern" translatable="false">yyyy年MM月dd日</string>
+    <string name="task_finish">完成 %1$s</string>
+    <string name="task_reopen">恢复 %1$s</string>
+    <string name="task_completed_group">已完成</string>
+    <string name="avatar_change">更换形象</string>
+    <string name="assistant_local">本地整理</string>
+    <string name="assistant_online">百炼联网分析</string>
+    <string name="assistant_working">正在处理…</string>
+    <string name="assistant_welcome">你好，可以让我整理待办、查找笔记，或帮你修改一条笔记。</string>
+    <string name="assistant_hint">输入问题或指令</string>
+    <string name="assistant_send">发送</string>
+    <string name="assistant_confirm">确认操作</string>
+    <string name="assistant_save_note">保存笔记</string>
+    <string name="quick_note">语音记笔记</string>
+    <string name="quick_note_prompt">请说出要记录的内容</string>
+    <string name="quick_note_hint">也可以输入笔记正文</string>
+    <string name="quick_note_cancel">退出语音记笔记</string>
+    <string name="quick_note_confirm">点「保存笔记」，或用麦克风说「保存笔记」。</string>
+    <string name="assistant_canceled">已取消本次操作。</string>
+    <string name="ask_notes">总结笔记</string>
+    <string name="ask_tasks">分析待办</string>
+    <string name="voice_start">说话</string>
+    <string name="voice_stop">结束录音并识别</string>
+    <string name="voice_read">朗读</string>
+    <string name="voice_ready">可以开始对话</string>
+    <string name="voice_prompt">请说出你的问题或笔记指令</string>
+    <string name="voice_no_recognizer">系统未提供语音识别，可打字或在「我的」连接百炼</string>
+    <string name="voice_permission_denied">录音需要麦克风权限</string>
+    <string name="voice_recording">正在录音，点方形停止图标完成识别</string>
+    <string name="voice_transcribing">正在识别语音…</string>
+    <string name="voice_too_short">录音太短，请再说一次</string>
+    <string name="voice_recording_error">语音识别失败，请检查麦克风和网络</string>
+    <string name="voice_speaking">正在朗读</string>
+    <string name="voice_tts_unavailable">未能朗读，可继续查看文字回复</string>
+    <string name="profile_local">本机个人空间</string>
+    <string name="profile_edit">编辑昵称</string>
+    <string name="profile_name_hint">输入昵称</string>
+    <string name="profile_creations">我的创作</string>
+    <string name="profile_folders">文件夹</string>
+    <string name="profile_data">数据</string>
+    <string name="profile_local_storage">本地存储</string>
+    <string name="profile_storage_detail">笔记、待办和文件夹保存在此设备。</string>
+    <string name="profile_mini">在笔记首页显示数字人</string>
+    <string name="profile_autospeak">自动朗读语音回复</string>
+    <string name="profile_connect">连接百炼语音与分析</string>
+    <string name="profile_connected">管理百炼语音与分析</string>
+    <string name="profile_cloud_title">百炼语音与分析</string>
+    <string name="profile_cloud_detail">启用后，录音会发往百炼进行识别。联网分析会发送问题、相关的未加锁笔记摘录和待办，云端朗读也会发送回复文本。</string>
+    <string name="profile_cloud_host">百炼域名</string>
+    <string name="profile_cloud_key">百炼 API Key</string>
+    <string name="profile_cloud_activate">启用</string>
+    <string name="profile_cloud_disconnect">断开</string>
+    <string name="profile_cloud_invalid">请检查百炼域名和 API Key</string>
+    <string name="live2d_credit">This content uses sample data owned and copyrighted by Live2D Inc.</string>
+    <string-array name="assistant_avatars">
+        <item>Wankoromochi</item>
+        <item>Mark-kun</item>
+        <item>桃濑日和</item>
+        <item>伊普西隆</item>
+        <item>千岁</item>
+        <item>山药泥</item>
+        <item>羊栖菜</item>
+    </string-array>
+</resources>

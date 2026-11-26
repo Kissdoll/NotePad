@@ -1,0 +1,13 @@
+Live2D Cubism Core for Web 5.2
+Copyright Live2D Inc.
+https://cubism.live2d.com/sdk-web/core/05/live2dcubismcore.min.js
+https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html
+
+Wankoromochi and Mark-kun sample models
+This content uses sample data owned and copyrighted by Live2D Inc.
+https://github.com/Live2D/CubismWebSamples/tree/b1de66b0b1f1cb881d95fb6158622aeb6a2827bd/Samples/Resources
+https://www.live2d.com/eula/live2d-free-material-license-agreement_en.html
+https://www.live2d.com/eula/live2d-sample-model-terms_en.html
+
+PixiJS 6.5.10 and pixi-live2d-display 0.4.0
+MIT license texts are included alongside the scripts.

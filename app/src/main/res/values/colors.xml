@@ -1,0 +1,17 @@
+<resources>
+    <color name="paper">#F3F6F2</color>
+    <color name="paper_sand">#FBF4E8</color>
+    <color name="paper_sky">#EAF3FC</color>
+    <color name="paper_lavender">#F2EDF9</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="ink">#17332D</color>
+    <color name="muted_ink">#4D655E</color>
+    <color name="faint_ink">#677B74</color>
+    <color name="border">#DCE6DE</color>
+    <color name="accent">#276653</color>
+    <color name="accent_pressed">#1A4D3E</color>
+    <color name="accent_soft">#DFEEE5</color>
+    <color name="accent_soft_pressed">#CBDDD2</color>
+    <color name="pin_background">#F6EAD0</color>
+    <color name="pin_text">#74511C</color>
+</resources>
