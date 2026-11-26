@@ -1,74 +1,234 @@
-# NotePad 记事本
+# NotePad 记事本应用实验报告
 
-移动软件开发期中实验项目。沿用课程示例的 Java、SQLite 和 ContentProvider，在原有笔记数据上加入搜索、时间戳和分类等功能。
+本项目是《移动软件开发》期中实验。在课程 NotePad 示例上增加了**笔记时间戳**和**标题、正文查询**，并实现文件夹、排序与置顶、批量导出、待办、文档索引、最近删除、偏好设置和 AI 语音笔记。笔记、待办和文档索引保存在本机，配置百炼后可使用联网分析及语音服务。
 
-## 功能与操作
+[需求分析](#一需求分析) · [功能演示](#二功能演示与实现) · [系统设计](#三系统设计与数据存储) · [运行与验收](#四运行与验收) · [实验总结](#五实验总结)
 
-| 功能 | 操作 |
+## 一、需求分析
+
+课程任务书《期中实验 NotePad 记事本应用》第 2～3 页要求在笔记列表显示时间戳，并能根据标题或正文查询，另需完成至少两项扩展。评分细则要求 README 能用页面截图和技术说明完整反映基本功能与扩展功能。本报告把每项功能的操作入口、结果和实现放在一起，便于按场景复现。
+
+### 功能需求
+
+| 性质 | 使用场景 | 验收时应看到的结果 |
+| --- | --- | --- |
+| 必做 · 时间戳 | 比较笔记的新旧，核对上次编辑时间 | 首页每条笔记有中文日期和小时、分钟。改动标题或正文后刷新时间 |
+| 必做 · 标题与正文查询 | 只记得标题的一部分，或只记得正文里的关键词 | 可切换「全部」「标题」「正文」，看到对应命中结果和条数 |
+| 扩展 · 分类与整理 | 笔记变多后按课程、工作或生活查找 | 可建分层文件夹、批量移动，也可用标签、置顶和重要度区分条目 |
+| 扩展 · 导出与文档 | 将多条笔记整理成可提交的文件 | 可导出 DOCX、TXT 或 Markdown。成功登记的文件可在文档页再次查找 |
+| 扩展 · 待办 | 记录要完成的事并跟踪进度 | 可增改待办、设置截止日、标记完成、恢复未完成和排序 |
+| 扩展 · 偏好与外观 | 按习惯调整主题和阅读体验 | 可更换背景色、调整字号及字数显示，配置在重启后保留 |
+| 扩展 · 隐私与恢复 | 保护私密笔记，撤销误删 | 加锁笔记使用设备验证，近期删除的笔记可以恢复 |
+| 扩展 · AI 语音助手 | 从语音快速记下想法，或者整理已有记录 | 点首页数字人进入听写，识别后预览草稿并确认保存。助手也支持文字查询和整理 |
+
+### 设计约束
+
+- **数据连续性。** 从课程示例升级时保留既有笔记及其创建、修改时间。历史分类迁移为文件夹。
+- **误操作保护。** 删除前确认，笔记支持恢复。助手的写入类操作先展示要做的事，再由用户确认。
+- **本地使用与联网边界。** 基础功能可离线操作。系统语音能力受设备支持情况影响，百炼服务需要用户自己的 API Key 和网络。
+- **操作入口。** 首页把新建、搜索和排序放在固定位置。底栏按「笔记、待办、文档、AI 语音助手、我的」划分工作区。
+
+## 二、功能演示与实现
+
+截图来自 Android 14 模拟器，使用演示笔记。点击图片可查看大图。
+
+### 2.1 笔记首页、编辑与时间戳
+
+| 首页与时间戳 | 笔记编辑 |
+| :---: | :---: |
+| [<img src="docs/screenshots/report-home.png" alt="首页的笔记卡片下方显示时间戳，左下角是透明数字人，右下角是新建按钮" width="230">](docs/screenshots/report-home.png) | [<img src="docs/screenshots/report-editor.png" alt="编辑页显示标题、正文、修改时间、字数、分类与置顶" width="230">](docs/screenshots/report-editor.png) |
+
+在「笔记」首页，卡片显示标题、正文摘要和最近修改时间，例如 **2026年11月23日 07:42**。有修改时间时显示修改时间，否则使用创建时间。点右下角「＋」新建，点已有卡片进入编辑。只填写正文时，应用取首行前 48 个 Unicode 字符作为标题。点击「保存」或从有内容的编辑页返回即可保存，空白新建页不会写入数据库。编辑页还可复制正文、分享或导出当前笔记。
+
+[NoteEditor](app/src/main/java/com/example/android/notepad/NoteEditor.java) 收集表单内容，[NoteStore](app/src/main/java/com/example/android/notepad/NoteStore.java) 比较修改前后的值后提交，[NotePadProvider](app/src/main/java/com/example/android/notepad/NotePadProvider.java) 管理数据库字段及修改时间。只有标题或正文的变动会刷新笔记的修改时间。单独移动、置顶、加锁、改标签或重要度时，仍可看到原来的内容编辑时间。
+
+### 2.2 标题和正文查询与排序
+
+| 正文查询 | 笔记排序 |
+| :---: | :---: |
+| [<img src="docs/screenshots/report-search.png" alt="搜索页输入 Hello 并选择正文范围，显示命中的笔记" width="230">](docs/screenshots/report-search.png) | [<img src="docs/screenshots/report-sort.png" alt="排序弹层提供修改时间和创建时间的两种方向，共四项" width="230">](docs/screenshots/report-sort.png) |
+
+点击首页放大镜打开独立搜索页。「全部」匹配标题或正文，「标题」「正文」分别限制字段。从具体文件夹进入时，会先在该文件夹内查找。点分类条件可以移除该限制。清空关键词后，界面收起结果列表。可新建一条标题为「实验计划」、正文含「SQLite」的笔记，用「SQLite」分别在三个范围搜索，检查命中差异。
+
+搜索在输入后等待约 160 毫秒，再用 CursorLoader 执行查询。[NotesSearch](app/src/main/java/com/example/android/notepad/NotesSearch.java) 负责范围切换和结果页，[NoteStore](app/src/main/java/com/example/android/notepad/NoteStore.java) 用参数化 SQL 构建查询，并转义百分号、下划线和反斜杠，使这些字符能按原样匹配。加锁和已删除笔记都不会被普通搜索返回。
+
+首页排序按钮支持按修改时间或创建时间的新到旧、旧到新，共四种选择。默认按修改时间新到旧，置顶条目始终排在普通条目前面，同一时间的条目再以笔记 ID 排序。首页与设置页使用同一份排序偏好，搜索沿用进入时的笔记排序。
+
+### 2.3 文件夹、快捷操作与加锁
+
+| 文件夹侧栏 | 笔记多选模式 |
+| :---: | :---: |
+| [<img src="docs/screenshots/report-folders.png" alt="文件夹侧栏显示全部、未分类、已加锁和新建文件夹入口" width="230">](docs/screenshots/report-folders.png) | [<img src="docs/screenshots/report-selection.png" alt="长按进入多选模式，底部有置顶、加锁、删除、移动和更多" width="230">](docs/screenshots/report-selection.png) |
+
+- **文件夹**。点首页左上角当前分类打开侧栏，可查看全部、未分类、已加锁及自建文件夹。点文件夹加号创建，长按可重命名、改色、新建子文件夹、移动或删除。编辑页可以指定分类。删除文件夹会把它及子文件夹内的笔记移入「未分类」。
+- **快捷操作**。右滑卡片可以设置或清除 1～5 级重要度，左滑可置顶、编辑标签、加锁或删除，「更多」有移动等操作。置顶笔记以暖黄色卡片突出显示。重要度和标签是笔记属性，列表仍按照所选时间规则排序。
+- **批量处理**。长按一条笔记进入多选模式，可继续勾选或全选。底栏提供置顶、加锁、删除和移动，「更多」下可以填写标签或批量导出。
+- **加锁**。已设置设备屏幕锁且具备系统验证功能时，应用用 Android 的设备凭据验证加锁、解锁和访问。可在一般列表显示占位，也可配置为只在「已加锁」中显示。普通搜索、助手和批量导出会排除加锁正文，需先解锁才能将该笔记批量导出。
+
+[FolderStore](app/src/main/java/com/example/android/notepad/FolderStore.java) 用父文件夹 ID 表示层级，在事务中移动、删除文件夹和更新相关笔记，避免文件夹循环嵌套和孤立记录。[NoteSwipeList](app/src/main/java/com/example/android/notepad/NoteSwipeList.java) 判断手势方向，[NoteSelection](app/src/main/java/com/example/android/notepad/NoteSelection.java) 管理选中条目及批量操作，加锁验证由 [NoteLock](app/src/main/java/com/example/android/notepad/NoteLock.java) 处理。
+
+### 2.4 导出笔记与管理文档
+
+| 导出格式选择 | 文档列表 |
+| :---: | :---: |
+| [<img src="docs/screenshots/report-export.png" alt="导出菜单包含 Word、纯文本和 Markdown" width="230">](docs/screenshots/report-export.png) | [<img src="docs/screenshots/report-documents.png" alt="文档页显示格式筛选、排序、搜索和添加已有文档入口" width="230">](docs/screenshots/report-documents.png) |
+
+1. 长按笔记并勾选要导出的条目，点「更多 → 导出」，选择 Word（DOCX）、纯文本（TXT）或 Markdown（MD）。
+2. 在 Android 系统文件选择器指定文件名和保存位置。选中多条时，应用按这些笔记在列表中的顺序写入同一个文件。
+3. 打开底栏「文档」，可以查看登记的导出记录，也可点「＋」添加已有文件。列表支持按文件名搜索、按类型筛选、按添加时间排序。
+4. TXT、Markdown 和 DOCX 可在应用内预览文本。PDF、表格、演示文稿等可交给设备上支持该格式的应用打开。移出文档只是从当前索引移走记录，实际文件仍保存在原位置。
+
+[NoteExport](app/src/main/java/com/example/android/notepad/NoteExport.java) 用系统文件选择器获得可写 URI，在后台生成 UTF-8 文本或包含相应 XML 部件的 DOCX。保存成功后，[DocumentStore](app/src/main/java/com/example/android/notepad/DocumentStore.java) 按 URI 记录名称、格式、大小和添加时间。预览会限制读取量。如果系统授权失效或原文件被移动，可在文档页重新添加。
+
+### 2.5 待办事项
+
+| 待办列表 | 新建待办 |
+| :---: | :---: |
+| [<img src="docs/screenshots/report-tasks.png" alt="待办首页显示事项数量、搜索、排序和新建入口" width="230">](docs/screenshots/report-tasks.png) | [<img src="docs/screenshots/report-task-editor.png" alt="新建待办对话框可以输入事项并设置截止日期" width="230">](docs/screenshots/report-task-editor.png) |
+
+点「待办 → ＋」输入事项名称，可选截止日期。点条目编辑，勾选后标记为完成，再次操作可恢复为未完成。更多菜单可删除事项。列表支持关键词搜索，按截止日排序时会优先显示有日期的未完成事项，也可按新建顺序查看。设置中的「隐藏已完成待办」只改变显示范围。
+
+待办保存在独立的 SQLite 数据库，由 [TaskStore](app/src/main/java/com/example/android/notepad/TaskStore.java) 记录名称、截止日与完成状态，[TaskPage](app/src/main/java/com/example/android/notepad/TaskPage.java) 负责操作和渲染。截止日用于列表显示、排序和分析。
+
+### 2.6 AI 助手、语音记笔记与 Live2D
+
+| AI 语音助手 | 形象预览与切换 |
+| :---: | :---: |
+| [<img src="docs/screenshots/report-assistant.png" alt="AI 语音助手页包含动态形象、整理建议、麦克风和发送图标" width="230">](docs/screenshots/report-assistant.png) | [<img src="docs/screenshots/report-avatar.png" alt="Live2D 形象预览下方有下拉菜单和选择按钮" width="230">](docs/screenshots/report-avatar.png) |
+
+**从首页语音记笔记。** 点击左下角透明数字人启动听写。配置百炼时，允许麦克风权限，说完点方形停止图标。应用显示识别得到的正文和自动生成的标题，确认后点「保存笔记」，也可再点麦克风说「保存笔记」。例如，说「明天下午三点开会，带上实验报告」，确认后可回到首页搜索「实验报告」。设备无语音服务时，在听写模式下输入正文也可生成草稿。
+
+**从底栏使用助手。** 点击麦克风可语音输入，点纸飞机可发送文字。可试「查找笔记 实验」「总结笔记」「分析待办」。本地指令也能新建笔记和待办，以及重命名、补充、移动、置顶或删除笔记。例句 `新建笔记：会议｜记录讨论结果` 会先展示操作，再请用户确认。修改已有笔记时会核对记录是否自确认前发生变化。
+
+**选择显示形象。** 在助手页点「更换形象」，或在设置里打开「Live2D 示例形象」。下拉选择后会立即预览，点右边「选择」才应用。可选 Wankoromochi、Mark-kun、桃濑日和、伊普西隆、千岁、山药泥、羊栖菜。首页形象使用透明画布并等比放大，仍能作为语音入口。
+
+| 模块 | 职责 |
 | --- | --- |
-| 显示时间戳 | 首页每条笔记按「年、月、日、时、分」显示最近修改时间。修改标题或正文会更新时间。移动、加锁、设置重要度和置顶会保留原时间。 |
-| 搜索标题和正文 | 点首页右上角的放大镜进入搜索页，可在全部、标题和正文之间切换。结果会随输入刷新，首页选中的分类可作为搜索条件。 |
-| 文件夹 | 点首页左上角的当前分类打开侧栏。长按文件夹可重命名、更换颜色、新建子文件夹、移动和删除。删除文件夹时，里面的笔记会移到「未分类」。新建或编辑笔记时可选择已有文件夹。 |
-| 笔记快捷操作 | 右滑笔记可设置或清除 1 至 5 级重要度。左滑可置顶、编辑标签、加锁或删除，「更多」可移动到文件夹或设置重要度。 |
-| 笔记加锁 | 加锁和打开加锁笔记时使用 Android 的设备屏幕锁验证。此功能需要 Android 5.0 或以上版本以及已设置的设备屏幕锁。 |
-| 置顶与排序 | 在编辑页勾选置顶，或左滑点击图钉。置顶笔记用暖黄色卡片底色标记。点首页右上角的排序图标，可按修改时间或创建时间升序、降序排列。默认按修改时间从新到旧，置顶笔记始终在前，排序选择会保留到下次打开。 |
-| 多选与导出 | 长按笔记后可继续勾选或全选。点底部「更多 → 导出」，可将已选笔记合并为一个 Word（DOCX）、纯文本（TXT）或 Markdown（MD）文件，并通过系统文件选择器保存。已加锁笔记需先解锁。编辑页仍可导出 TXT 或分享当前笔记。 |
-| 编辑与删除 | 点右下角的圆形加号进入编辑页。有标题或正文即可保存。只填写正文时，会用第一行生成标题。返回时保存有内容的更改，新建空笔记不会入库。删除前会确认。 |
+| [AssistantPage](app/src/main/java/com/example/android/notepad/AssistantPage.java) | 管理会话、语音记笔记模式、草稿和确认操作 |
+| [AssistantEngine](app/src/main/java/com/example/android/notepad/AssistantEngine.java) | 匹配本地指令、构造摘要或草稿，通过现有仓储保存笔记和待办 |
+| [AssistantVoice](app/src/main/java/com/example/android/notepad/AssistantVoice.java) 与 [DashScopeAssistant](app/src/main/java/com/example/android/notepad/DashScopeAssistant.java) | 调用设备端语音能力，或向百炼请求识别、分析和朗读 |
+| [NoteAvatar](app/src/main/java/com/example/android/notepad/NoteAvatar.java) 与 [avatar.js](app/src/main/assets/live2d/avatar.js) | 用 WebView 加载本地 Live2D 资源，通过 PixiJS 渲染形象，并在助手朗读时驱动嘴部动画 |
 
-## 待办与语音助手
+连接百炼后，语音识别会发送录音，联网分析会发送问题和相关的未加锁笔记摘录或待办，云端朗读会发送回复文本。支持 Android Keystore 的设备会加密保存密钥。仓库没有内置 API Key，新设备需在「我的 → 连接百炼语音与分析」自行配置。
 
-- **待办**。使用底栏进入待办页，可以新建、编辑、设置截止日、搜索、排序及标记完成。
-- **数字人**。点笔记页左下角的数字人即可开始语音记笔记。说出正文，确认草稿后点「保存笔记」。在底栏「AI语音助手」中点麦克风开始对话，或点纸飞机发送文字。「更换形象」可下拉预览并选择形象。
-- **本地整理**。可以输入「分析待办」「总结笔记」或「查找笔记 项目」。支持「新建笔记：会议｜记录讨论结果」「置顶笔记 会议」「把笔记《会议》重命名为《会议纪要》」「给笔记《会议》追加：确认交付日期」「把笔记《会议》移动到项目」。操作前会显示确认，加锁笔记会被排除。
-- **语音与联网分析**。有系统语音服务的设备可使用系统识别或朗读。当前测试模拟器可以用文字，另可在「我的 → 连接百炼语音与分析」填写对应地域的百炼域名和 API Key，开启录音识别、Qwen 分析和云端朗读。启用说明会列出发送到百炼的数据，新版 APK 中没有预置密钥。
-- **我的**。包含昵称、本地创作统计、首页数字人和自动朗读开关。
+### 2.7 个人页、最近删除和偏好设置
 
-GitHub 仓库可直接构建。需要显示动态形象时，请按下方说明下载 Live2D 资源。未安装资源时，语音助手入口仍可使用。前端使用 PixiJS 6.5.10 和 pixi-live2d-display 0.4.0。
+| 个人页 | 最近删除 |
+| :---: | :---: |
+| [<img src="docs/screenshots/report-profile.png" alt="个人页展示本地创作统计、数字人和朗读开关及百炼配置入口" width="230">](docs/screenshots/report-profile.png) | [<img src="docs/screenshots/report-trash.png" alt="最近删除有笔记和文档两个标签，并提示保留 60 天" width="230">](docs/screenshots/report-trash.png) |
 
-This content uses sample data owned and copyrighted by Live2D Inc. [Live2D 示例素材使用条款](https://www.live2d.com/eula/live2d-sample-model-terms_en.html) · [SDK 和示例源码](https://github.com/Live2D/CubismWebSamples) · [Cubism Core](https://www.live2d.com/en/sdk/download/web/)
+「我的」显示笔记、待办、文档、文件夹数量，支持修改本地昵称、开关首页数字人和自动朗读，以及管理百炼连接。「我的 → 其它 → 最近删除」把笔记与移出的文档记录分开显示，支持搜索。删除后 60 天内可在条目上查看删除时间、剩余天数，并选择恢复或永久删除。恢复笔记会保留原有内容和属性。如果原文件夹已经删除，笔记会回到「未分类」。恢复文档会重新显示其索引，能否打开仍取决于原文件及系统授权。
 
-## 最近删除、文档和设置
+| 设置页面 | 背景颜色 |
+| :---: | :---: |
+| [<img src="docs/screenshots/report-settings.png" alt="设置包含笔记偏好、外观、待办和其它选项" width="230">](docs/screenshots/report-settings.png) | [<img src="docs/screenshots/report-theme.png" alt="主题背景颜色可选薄荷绿、暖米色、浅天蓝、淡紫色" width="230">](docs/screenshots/report-theme.png) |
 
-- 「我的 → 其它 → 最近删除」显示删除时间和剩余天数，笔记可在 60 天内恢复。应用回到前台时清理已过期的记录。
-- 「文档」会登记升级后成功导出的文件，可按类型筛选、搜索和排序。用右下角「＋」从系统文件选择器添加旧文件。文档列表的移除和恢复操作只影响索引，原文件仍留在保存位置。
-- 「我的 → 其它 → 设置」可调整笔记排序、加锁笔记的显示方式、列表皮肤、正文字数、默认字号、背景颜色和已完成待办的显示方式。
-- 在设置中打开「Live2D 示例形象」可通过下拉菜单预览并选择内置形象。
+「我的 → 其它 → 设置」可修改笔记排序、加锁笔记显示方式、列表皮肤、正文显示字数、默认字号和待办显示规则。「外观」提供薄荷绿、暖米色、浅天蓝、淡紫色四种背景。选择后立即应用，之后打开对应页面仍沿用该设置。
 
-## 运行截图
+[WorkspacePrefs](app/src/main/java/com/example/android/notepad/WorkspacePrefs.java) 使用 SharedPreferences 保存用户偏好。最近删除由 [NoteTrash](app/src/main/java/com/example/android/notepad/NoteTrash.java) 和 DocumentStore 管理，以删除时间区分正常记录与回收记录，应用回到前台时会清理到期记录。
 
-| 笔记列表 | 独立搜索页 | 底部排序弹层 | 笔记编辑 |
-| --- | --- | --- | --- |
-| <img src="docs/screenshots/notes-list.png" alt="列表展示右下角加号、排序和搜索图标与中文日期" width="195"> | <img src="docs/screenshots/notes-search.png" alt="按正文关键词 SQLite 搜索笔记" width="195"> | <img src="docs/screenshots/notes-sort.png" alt="四种时间排序选项及默认选中项" width="195"> | <img src="docs/screenshots/note-editor.png" alt="笔记标题、正文、分类与置顶状态" width="195"> |
+## 三、系统设计与数据存储
 
-截图来自 Android 14 模拟器，使用测试笔记。
+### 3.1 功能如何协作
 
-## 在 Android Studio 中运行
+```mermaid
+flowchart LR
+    UI["笔记、待办、文档与助手界面"]
+    Notes["NoteStore 与 FolderStore"]
+    Provider["NotePadProvider"]
+    DB[("笔记、文件夹与文档索引")]
+    Tasks["TaskStore"]
+    TaskDB[("独立待办库")]
+    Documents["NoteExport 与 DocumentStore"]
+    Files["系统文件选择器与文件 URI"]
+    Voice["AssistantEngine 与 AssistantVoice"]
+    Cloud["百炼服务（可选）"]
+    Prefs["WorkspacePrefs"]
+    UI --> Notes
+    Notes --> Provider
+    Provider --> DB
+    UI --> Tasks --> TaskDB
+    UI --> Documents
+    Documents --> Files
+    Documents --> DB
+    UI --> Voice
+    Voice --> Notes
+    Voice --> Tasks
+    Voice --> Cloud
+    UI --> Prefs
+```
 
-1. 用 **Open** 打开包含 `settings.gradle` 和 `gradlew.bat` 的项目根目录。Windows 上若项目路径含中文，可把项目复制到全英文路径后打开。
-2. 安装 **Android SDK Platform 23** 和 **Build-Tools 35.0.0**。本项目使用 Gradle 8.13、Android Gradle Plugin 8.12.2，Gradle JDK 可选 **JDK 17 或 21**。
-3. 等 Gradle 同步完成，选择 **app** 和 **Android 14（API 34）** 模拟器，点击绿色 **Run**。首次启动若出现旧版应用提示，可在测试模拟器上点 **OK**。
-4. 可在 PowerShell 中运行 `./gradlew.bat :app:assembleDebug` 构建，使用 `./gradlew.bat :app:connectedDebugAndroidTest` 在已启动的测试设备上运行仪器测试。
+- **查询和刷新。** Activity 管理入口及编辑和选择状态，列表通过 CursorLoader 在后台读取，卡片适配器负责渲染。数据变化通知让首页与搜索结果刷新，不必每次重新打开页面。
+- **存储边界。** 笔记以 ContentProvider 的 URI 为读写入口。导出的实体文件由系统文档服务管理，数据库只登记索引。助手通过已有的数据访问层保存确认后的操作。
+- **体验与保护。** 查询、文本导出和联网处理各有后台执行路径。加锁通过设备凭据控制应用内访问，锁定状态独立于内容字段。
+
+### 3.2 数据结构与升级
+
+| 存储 | 主要内容 | 设计取舍 |
+| --- | --- | --- |
+| `note_pad.db` 的 `notes` | 标题、正文、创建时间、修改时间、文件夹 ID、置顶、重要度、标签、加锁、删除时间 | 正文变更与条目状态分别更新。日常列表过滤已删除记录 |
+| `note_pad.db` 的 `folders` | 父 ID、名称、颜色 | 父 ID 支持多级分类。移动和删除在事务中维护引用 |
+| `note_pad.db` 的 `documents` | URI、名称、MIME 类型、大小、登记时间、删除时间 | 用 URI 对同一来源去重，恢复时重新显示登记记录 |
+| `note_tasks.db` 的 `tasks` | 标题、截止日期、完成状态 | 待办独立维护，助手可在生成计划时读取 |
+| SharedPreferences 与 Android Keystore | 排序、主题、字号、数字人、联网配置 | 偏好与笔记分开储存，支持 Keystore 时以其保护 API Key |
+
+原始笔记库沿用了既有字段。第 4 版新增文件夹、重要度、标签和加锁，并把历史分类迁移为顶层文件夹。第 5 版加入软删除字段和文档索引。升级测试以旧数据库结构为输入，检查旧正文、时间及分类映射是否正确。在写迁移和恢复逻辑时，要同时考虑正常记录、早期版本数据和到期记录，避免把新增功能只做成全新安装下可见的演示。
+
+## 四、运行与验收
+
+### 4.1 本地运行
+
+1. 在 Android Studio 中打开包含 `settings.gradle` 和 `gradlew.bat` 的项目目录。Windows 路径含中文时，可先复制项目到纯英文路径。
+2. 安装 Android SDK Platform 23 和构建工具。本项目使用 Gradle 8.13、Android Gradle Plugin 8.12.2，Gradle JDK 选 17 或 21。实验使用 Android 14（API 34）模拟器。
+3. 同步 Gradle，选择 `app` 和模拟器，点 **Run**。应用沿用 `targetSdkVersion 23`，在更新版本的 Android 上安装受系统最低目标版本限制。 [Android 安装限制](https://developer.android.com/about/versions/15/behavior-changes-all#minimum-target-api-level)
+4. 也可以在 Windows PowerShell 构建。第二行是连接测试设备后运行已有仪器测试的命令。
+
+```powershell
+.\gradlew.bat :app:assembleDebug
+.\gradlew.bat :app:connectedDebugAndroidTest
+```
 
 ### 配置 Live2D 形象
 
-从官方来源下载资源后，按下列路径放入项目，再构建应用。使用条款和角色署名见 [Live2D 模型说明](app/src/main/assets/live2d/NOTICE-LIVE2D-SAMPLES.md)。
+从 GitHub 拉取项目后可直接构建。动态形象使用另行下载的官方资源，语音入口在缺少形象文件时仍可使用。将资源放到以下位置后重新构建。保留模型资源内部的目录结构。
 
-- 将 [Cubism Core for Web 5.2](https://cubism.live2d.com/sdk-web/core/05/live2dcubismcore.min.js) 保存为 `app/src/main/assets/live2d/vendor/live2dcubismcore.min.js`。
-- 从 [CubismWebSamples 的 Resources 目录](https://github.com/Live2D/CubismWebSamples/tree/b1de66b0b1f1cb881d95fb6158622aeb6a2827bd/Samples/Resources) 复制 `Wanko`、`Mark` 和 `Hiyori` 三个目录到 `app/src/main/assets/live2d/models/`。
-- 下载 [伊普西隆](https://www.live2d.com/en/learn/sample/epsilon/)、[千岁](https://www.live2d.com/zh-CHS/learn/sample/chitose/) 和 [山药泥与羊栖菜](https://www.live2d.com/zh-CHS/learn/sample/tororo-hijiki/) 的官方样例。把各自 `runtime` 目录中的内容复制到 `models/Epsilon/`、`models/Chitose/`、`models/Tororo/` 和 `models/Hijiki/`。伊普西隆使用 FREE 版的运行资源。保留各资源目录的层级，使 `.model3.json` 与同名 `.moc3` 位于同一层。
+| 官方资源 | 放置路径 |
+| --- | --- |
+| [Cubism Core for Web 5.2](https://cubism.live2d.com/sdk-web/core/05/live2dcubismcore.min.js) | `app/src/main/assets/live2d/vendor/live2dcubismcore.min.js` |
+| [CubismWebSamples 的 Wanko、Mark、Hiyori](https://github.com/Live2D/CubismWebSamples/tree/b1de66b0b1f1cb881d95fb6158622aeb6a2827bd/Samples/Resources) | 将三个文件夹复制到 `app/src/main/assets/live2d/models/` |
+| [伊普西隆 FREE 版](https://www.live2d.com/en/learn/sample/epsilon/)、[千岁](https://www.live2d.com/zh-CHS/learn/sample/chitose/)、[山药泥与羊栖菜](https://www.live2d.com/zh-CHS/learn/sample/tororo-hijiki/) | 分别复制各自 `runtime` 的内容至 `models/Epsilon/`、`models/Chitose/`、`models/Tororo/`、`models/Hijiki/`，使 `.model3.json` 和同名 `.moc3` 位于同一层 |
 
-本次按原项目保留 `targetSdkVersion 23`。Android 15 的常规安装要求目标 API 至少为 24，演示使用已验证的 Android 14。[Android 15 安装限制](https://developer.android.com/about/versions/15/behavior-changes-all#minimum-target-api-level)
+This content uses sample data owned and copyrighted by Live2D Inc. 渲染使用 PixiJS 6.5.10 和 pixi-live2d-display 0.4.0。 [模型来源及署名](app/src/main/assets/live2d/NOTICE-LIVE2D-SAMPLES.md) · [Live2D 示例素材条款](https://www.live2d.com/eula/live2d-sample-model-terms_en.html)
 
-## 技术实现
+### 4.3 验收步骤与已有验证
 
-- **界面**。列表、编辑页和组件样式由 XML 资源定义。列表通过 `CursorLoader` 在后台查询，`CursorAdapter` 复用卡片视图。搜索输入做短暂防抖，查询结果随数据库变更刷新。
-- **查询与排序**。`NoteStore` 负责查询和更新。搜索使用带参数的 `LIKE`，对 `%`、`_` 和反斜杠做转义。文件夹通过 ID 精确筛选，排序选项使用固定的 SQL 顺序，并用笔记 ID 处理并列。
-- **数据迁移**。数据库沿用原有 `note_pad.db`。第 4 版将旧分类迁移到顶层文件夹，并保留原有标题、正文、置顶状态及时间戳。文件夹支持父子关系，重命名和删除会在同一事务中同步其笔记。第 5 版增加笔记删除时间和文档索引。
-- **导出**。笔记通过系统文档选择器导出，后台写入选定的 URI，不需要申请广泛存储权限。ContentProvider 保留内部读写，外部应用通过系统的笔记选择结果获得单条笔记的读取授权。[Android 文件选择器](https://developer.android.com/training/data-storage/shared/documents-files)
+| 验收重点 | 可复现操作与预期结果 |
+| --- | --- |
+| 创建与更新时间 | 先保存一条新笔记，间隔至少一分钟修改正文后再看首页。修改时间刷新。只置顶时，检查显示时间保持原值 |
+| 搜索及权限 | 让标题和正文各含一个独有词。切换查询范围核对命中差异。加锁后，普通搜索无法找到该笔记正文 |
+| 迁移与分类 | 用旧版本创建笔记后覆盖安装新版，核对标题、正文、日期及分类。移动文件夹或删除文件夹后，核对笔记仍可查到 |
+| 导出与文档 | 多选两条含中文的笔记，分别导出三种格式。检查内容完整、顺序正确，文档页里能找到已登记的文件 |
+| 删除与恢复 | 删除演示笔记，在首页及搜索中确认没有命中，再到「最近删除」恢复。核对正文和原有时间 |
+| 待办与偏好 | 新建有截止日的待办，标记完成后打开「隐藏已完成待办」。修改背景和默认字号，重新进入页面核对偏好 |
+| 语音与助手 | 先用文字指令确认新建流程，再在具有系统语音服务或已经配置百炼的设备测试听写、草稿与保存 |
 
-## 验证
+项目的仪器测试覆盖 Provider 查询和写入、关键词边界、置顶顺序、历史库升级、文件夹操作、三种导出的中文文本、回收站过期与恢复、加锁隔离和助手确认。Android 14 模拟器曾用于核对旧版升级后保存的笔记，并演示新建、查找、筛选、导出、主题切换和形象加载。百炼接入时，应用内文字对话和合成音频的识别均得到过响应。录音效果仍取决于设备麦克风、权限和网络情况。 [仪器测试源码](app/src/androidTest/java/com/example/android/notepad)
 
-- 仪器测试覆盖原项目的 Provider 和 Activity，以及搜索、置顶排序、时间戳、旧库迁移、文件夹移动和删除、重要度与加锁笔记的搜索隔离。
-- 从原版 APK 直接升级，核对旧笔记及其时间戳。通过模拟器验证新建、保存、搜索、筛选、导出和删除，检查导出的文本内容。
+## 五、实验总结
 
-项目来源为 [课程 NotePad 源码](https://github.com/fjnu-cse/NotePad)，参考 [Android Sample--NotePad 解析](https://blog.csdn.net/llfjfz/article/details/67638499)。
+**完成情况。** 两项课程必做功能都落实到了可操作的页面。打开首页就能看到修改时间，进入搜索页可用同一个词比较标题与正文的匹配结果。使用时可以用文字或语音记下内容，按文件夹和标签整理，通过搜索找回，再批量转成可提交的文件。误删的笔记也可从最近删除中找回。
+
+**时间语义和数据迁移是实验中的重点。** 笔记被置顶、移动或锁定时，内容本身并没有变化。若这些操作统一刷新修改时间，按修改时间排序就会混入整理动作，降低时间戳的参考价值。把正文变更和条目状态分开后，列表才能回答「内容最近什么时候编辑过」。同样，增加文件夹或删除字段时，升级路径要同时解释旧分类如何迁移、原内容如何保留，以及升级过程中重复打开数据库如何处理。建立旧版本的数据样例比只检查新安装更有价值。
+
+**文件导出与回收有不同的恢复边界。** 导出文件写到用户通过系统选择的目录，应用再维护文档索引。因此清理索引、移到最近删除和恢复记录，都能在不改动实体文件的情况下完成。笔记回收则保留原记录，用删除时间控制可见范围和保留期限。分别处理这两类数据，可以明确说明用户恢复的是笔记正文还是文档入口。
+
+**语音交互要把识别与保存分开。** 识别可能听错人名、数字或日期，直接写入笔记会增加返工。因此首页语音入口把识别结果先转成可见草稿，再由用户确认。联网分析、本地命令和数据修改也有清晰边界，用户能看到助手打算做什么，且加锁笔记不会进入普通搜索或分析上下文。
+
+**当前范围与改进方向。** 项目以本地文本笔记为主，语音输入会转成文本。云备份、多媒体附件、OCR 和日程通知没有纳入本次实现。设备锁限制应用内访问，笔记正文仍由本地 SQLite 保存。后续可优先完善音频识别失败后的草稿重试、扩大实机兼容验证，并评估大数据量下使用全文索引的收益。
+
+## 参考资料
+
+- 课程资料《期中实验 NotePad 记事本应用》和《期中考核评分细则》。
+- [课程 NotePad 源码](https://github.com/fjnu-cse/NotePad) · [课程指定的 NotePad 源码分析](https://blog.csdn.net/llfjfz/article/details/67638499)
+- [Android SQLite 指南](https://developer.android.com/training/data-storage/sqlite) · [ContentProvider 基础](https://developer.android.com/guide/topics/providers/content-provider-basics) · [系统文档选择器](https://developer.android.com/training/data-storage/shared/documents-files)
+- [Live2D Cubism SDK](https://www.live2d.com/en/sdk/download/web/) · [百炼语音识别 API](https://www.alibabacloud.com/help/en/model-studio/qwen-asr-api-reference)
