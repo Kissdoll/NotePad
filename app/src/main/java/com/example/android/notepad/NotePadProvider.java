@@ -63,7 +63,7 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
     /**
      * The database version
      */
-    private static final int DATABASE_VERSION = 5;
+    private static final int DATABASE_VERSION = 6;
 
     /**
      * A projection map used to select columns from the database
@@ -146,6 +146,7 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
 
         // Maps "note" to "note"
         sNotesProjectionMap.put(NotePad.Notes.COLUMN_NAME_NOTE, NotePad.Notes.COLUMN_NAME_NOTE);
+        sNotesProjectionMap.put(NotePad.Notes.COLUMN_NAME_FORMATTING, NotePad.Notes.COLUMN_NAME_FORMATTING);
 
         // Maps "created" to "created"
         sNotesProjectionMap.put(NotePad.Notes.COLUMN_NAME_CREATE_DATE,
@@ -211,6 +212,7 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
                    + ");");
            addFolders(db);
            addTrash(db);
+           addFormatting(db);
        }
 
        @Override
@@ -229,6 +231,14 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
            if (oldVersion < 5) {
                addTrash(db);
            }
+           if (oldVersion < 6 && newVersion >= 6) {
+               addFormatting(db);
+           }
+       }
+
+       private static void addFormatting(SQLiteDatabase db) {
+           db.execSQL("ALTER TABLE notes ADD COLUMN " + NotePad.Notes.COLUMN_NAME_FORMATTING
+                   + " TEXT NOT NULL DEFAULT ''");
        }
 
        private static void addTrash(SQLiteDatabase db) {
@@ -664,6 +674,7 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
         values = new ContentValues(values);
         if (values.containsKey(NotePad.Notes.COLUMN_NAME_TITLE)
                 || values.containsKey(NotePad.Notes.COLUMN_NAME_NOTE)
+                || values.containsKey(NotePad.Notes.COLUMN_NAME_FORMATTING)
                 || values.containsKey(NotePad.Notes.COLUMN_NAME_CATEGORY)) {
             if (!values.containsKey(NotePad.Notes.COLUMN_NAME_MODIFICATION_DATE)) {
                 values.put(NotePad.Notes.COLUMN_NAME_MODIFICATION_DATE, System.currentTimeMillis());

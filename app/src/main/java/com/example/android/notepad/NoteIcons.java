@@ -9,7 +9,11 @@ import android.graphics.RectF;
 import android.widget.ImageView;
 
 final class NoteIcons {
-    enum Icon { FOLDER, FOLDER_ADD, NOTES, UNFILED, LOCK, UNLOCK, PIN, TAG, DELETE, MORE, CHEVRON, TASK, MIC, STOP, SEND, PERSON, MOVE, EXPORT, DOCUMENT }
+    enum Icon {
+        FOLDER, FOLDER_ADD, NOTES, UNFILED, LOCK, UNLOCK, PIN, TAG, DELETE, MORE, CHEVRON, TASK,
+        MIC, STOP, SEND, PERSON, MOVE, EXPORT, DOCUMENT, BACK, UNDO, REDO, CHECK, WRITING, FORMAT,
+        FONT, ALIGN_LEFT, ALIGN_CENTER, ALIGN_RIGHT, CHECKBOX, PHOTO
+    }
 
     private NoteIcons() {}
 
@@ -26,6 +30,60 @@ final class NoteIcons {
         paint.setStrokeJoin(Paint.Join.ROUND);
         paint.setStyle(Paint.Style.STROKE);
         switch (icon) {
+            case BACK:
+                line(canvas, paint, 14, 5, 7, 12, 14, 19);
+                break;
+            case UNDO:
+            case REDO:
+                if (icon == Icon.REDO) canvas.scale(-1, 1, 12, 12);
+                line(canvas, paint, 9, 4, 4, 9, 9, 14);
+                Path arrow = new Path();
+                arrow.moveTo(4, 9);
+                arrow.lineTo(14, 9);
+                arrow.cubicTo(22, 9, 22, 20, 14, 20);
+                arrow.lineTo(11, 20);
+                canvas.drawPath(arrow, paint);
+                break;
+            case CHECK:
+                line(canvas, paint, 4, 12, 9, 17, 20, 6);
+                break;
+            case WRITING:
+                canvas.drawArc(new RectF(2, 4, 20, 22), -34, 299, false, paint);
+                line(canvas, paint, 7, 16, 9.5f, 9, 12, 16);
+                line(canvas, paint, 8, 14, 11, 14);
+                line(canvas, paint, 15, 10, 15, 16);
+                line(canvas, paint, 19, 2, 19, 7);
+                line(canvas, paint, 16.5f, 4.5f, 21.5f, 4.5f);
+                break;
+            case FORMAT:
+                canvas.drawRoundRect(new RectF(3, 3, 10, 21), 1, 1, paint);
+                canvas.drawRoundRect(new RectF(14, 3, 21, 10), 1, 1, paint);
+                canvas.drawRoundRect(new RectF(14, 14, 21, 21), 1, 1, paint);
+                break;
+            case FONT:
+                line(canvas, paint, 2.5f, 18, 7.5f, 6, 12.5f, 18);
+                line(canvas, paint, 4, 14, 11, 14);
+                canvas.drawOval(new RectF(14, 11, 21, 18), paint);
+                line(canvas, paint, 21, 11, 21, 18);
+                break;
+            case ALIGN_LEFT:
+            case ALIGN_CENTER:
+            case ALIGN_RIGHT:
+                int offset = icon == Icon.ALIGN_LEFT ? 0 : icon == Icon.ALIGN_CENTER ? 2 : 4;
+                line(canvas, paint, 3, 5, 21, 5);
+                line(canvas, paint, 3 + offset, 10, 17 + offset, 10);
+                line(canvas, paint, 3, 15, 21, 15);
+                line(canvas, paint, 3 + offset, 20, 17 + offset, 20);
+                break;
+            case CHECKBOX:
+                canvas.drawRoundRect(new RectF(3, 3, 21, 21), 2, 2, paint);
+                line(canvas, paint, 7.5f, 12, 10.5f, 15, 17, 8.5f);
+                break;
+            case PHOTO:
+                canvas.drawRoundRect(new RectF(2, 4, 22, 20), 2, 2, paint);
+                canvas.drawCircle(16.5f, 9, 1.5f, paint);
+                line(canvas, paint, 3, 17, 8, 12, 13, 17, 16, 14, 21, 18);
+                break;
             case FOLDER:
             case FOLDER_ADD:
                 line(canvas, paint, 3, 8, 3, 5, 9, 5, 12, 8, 21, 8, 21, 19, 3, 19, 3, 8, 21, 8);

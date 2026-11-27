@@ -4,46 +4,17 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/paper"
-    android:descendantFocusability="beforeDescendants"
     android:focusableInTouchMode="true"
-    android:orientation="vertical"
-    android:paddingLeft="20dp"
-    android:paddingRight="20dp">
+    android:orientation="vertical">
 
     <LinearLayout
+        android:id="@+id/editor_header"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_height="56dp"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/editor_back"
-            style="@style/NoteButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/back" />
-
-        <View
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
-
-        <Button
-            android:id="@+id/editor_more"
-            style="@style/NoteButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginRight="8dp"
-            android:text="@string/more_actions" />
-
-        <Button
-            android:id="@+id/editor_save"
-            style="@style/PrimaryNoteButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/save_note" />
-    </LinearLayout>
+        android:orientation="horizontal"
+        android:paddingLeft="8dp"
+        android:paddingRight="8dp" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -55,116 +26,119 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingTop="18dp"
-            android:paddingBottom="20dp">
+            android:paddingLeft="22dp"
+            android:paddingTop="8dp"
+            android:paddingRight="22dp">
 
-            <TextView
-                android:id="@+id/editor_heading"
-                style="@style/PageTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
-
-            <TextView
-                android:id="@+id/editor_updated"
+            <EditText
+                android:id="@+id/editor_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:textColor="@color/faint_ink"
-                android:textSize="13sp"
-                android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/editor_words"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:textColor="@color/faint_ink"
-                android:textSize="13sp"
-                android:visibility="gone" />
+                android:background="@null"
+                android:hint="@string/title_hint"
+                android:imeOptions="actionNext"
+                android:inputType="textCapSentences"
+                android:minHeight="49dp"
+                android:nextFocusForward="@+id/note"
+                android:saveEnabled="false"
+                android:singleLine="true"
+                android:textColor="@color/ink"
+                android:textColorHint="@color/faint_ink"
+                android:textSize="27sp"
+                android:textStyle="bold" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/note_surface"
-                android:orientation="vertical"
-                android:paddingLeft="16dp"
-                android:paddingRight="16dp">
-
-                <EditText
-                    android:id="@+id/editor_title"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="@null"
-                    android:hint="@string/title_hint"
-                    android:imeOptions="actionNext"
-                    android:inputType="textCapSentences"
-                    android:minHeight="60dp"
-                    android:nextFocusForward="@id/note"
-                    android:singleLine="true"
-                    android:textColor="@color/ink"
-                    android:textColorHint="@color/faint_ink"
-                    android:textSize="23sp"
-                    android:textStyle="bold" />
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:background="@color/border" />
-
-                <EditText
-                    android:id="@+id/note"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="@null"
-                    android:gravity="top|left"
-                    android:hint="@string/body_hint"
-                    android:inputType="textMultiLine|textCapSentences"
-                    android:lineSpacingExtra="6dp"
-                    android:minHeight="216dp"
-                    android:paddingTop="14dp"
-                    android:paddingBottom="16dp"
-                    android:textColor="@color/ink"
-                    android:textColorHint="@color/faint_ink"
-                    android:textSize="16sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/note_surface"
-                android:orientation="vertical"
-                android:paddingLeft="16dp"
-                android:paddingTop="12dp"
-                android:paddingRight="16dp"
-                android:paddingBottom="4dp">
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <TextView
-                    android:layout_width="match_parent"
+                    android:id="@+id/editor_updated"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:labelFor="@+id/editor_category"
-                    android:text="@string/category_label"
-                    android:textColor="@color/muted_ink"
-                    android:textSize="13sp" />
+                    android:textColor="@color/faint_ink"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/editor_words"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="8dp"
+                    android:textColor="@color/faint_ink"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
 
                 <Button
-                    android:id="@id/editor_category"
-                    style="@style/NoteButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:gravity="left|center_vertical" />
+                    android:id="@+id/editor_category"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_marginLeft="4dp"
+                    android:background="?android:attr/selectableItemBackground"
+                    android:ellipsize="end"
+                    android:maxWidth="88dp"
+                    android:minWidth="0dp"
+                    android:paddingLeft="4dp"
+                    android:paddingRight="4dp"
+                    android:singleLine="true"
+                    android:textColor="@color/accent"
+                    android:textSize="12sp" />
 
                 <CheckBox
                     android:id="@+id/editor_pinned"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="48dp"
-                    android:text="@string/pin_note"
-                    android:textColor="@color/ink"
-                    android:textSize="15sp" />
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:contentDescription="@string/pin_note"
+                    android:text="@string/editor_pin_short"
+                    android:textColor="@color/muted_ink"
+                    android:textSize="12sp" />
             </LinearLayout>
+
+            <com.example.android.notepad.RichNoteEditText
+                android:id="@id/note"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@null"
+                android:gravity="top|left"
+                android:hint="@string/body_hint"
+                android:inputType="textMultiLine|textCapSentences"
+                android:lineSpacingExtra="6dp"
+                android:minHeight="108dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="18dp"
+                android:saveEnabled="false"
+                android:textColor="@color/ink"
+                android:textColorHint="@color/faint_ink"
+                android:textSize="16sp" />
         </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:id="@+id/editor_toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="55dp"
+        android:background="@color/surface"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="8dp"
+        android:paddingRight="8dp" />
+
+    <ScrollView
+        android:id="@+id/editor_tools"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/surface"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/editor_tool_options"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingLeft="12dp"
+            android:paddingTop="6dp"
+            android:paddingRight="12dp"
+            android:paddingBottom="12dp" />
     </ScrollView>
 </LinearLayout>

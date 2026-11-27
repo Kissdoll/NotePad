@@ -159,9 +159,23 @@ final class NoteStore {
     }
 
     Uri save(Uri uri, Note previous, String title, String body, long folder, boolean pinned) {
+        return save(uri, previous, title, body, folder, pinned, "", "");
+    }
+
+    String readFormatting(Uri uri) {
+        try (Cursor cursor = resolver.query(uri, new String[]{COLUMN_NAME_FORMATTING}, null, null, null)) {
+            return cursor != null && cursor.moveToFirst() ? cursor.getString(0) : "";
+        }
+    }
+
+    Uri save(Uri uri, Note previous, String title, String body, long folder, boolean pinned,
+            String previousFormatting, String formatting) {
         ContentValues changes = contentChanges(previous, title, body, pinned);
         if (previous == null || previous.folder != folder) {
             changes.put(COLUMN_NAME_FOLDER, folder);
+        }
+        if (!formatting.equals(previousFormatting)) {
+            changes.put(COLUMN_NAME_FORMATTING, formatting);
         }
         return saveChanges(uri, changes);
     }

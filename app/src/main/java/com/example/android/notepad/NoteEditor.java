@@ -27,17 +27,26 @@ import android.database.SQLException;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.text.format.DateFormat;
 import android.util.Log;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.ImageButton;
+import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import java.io.IOException;
+import java.util.ArrayList;
+
+import static com.example.android.notepad.NoteIcons.Icon;
 
 public class NoteEditor extends Activity {
     static final String EXTRA_FOLDER = "com.example.android.notepad.folder";
@@ -49,6 +58,10 @@ public class NoteEditor extends Activity {
     private static final int COPY = 3;
     private static final int DELETE = 4;
     private static final int VERIFY_NOTE = 5;
+    private static final int PICK_PHOTO = 6;
+    private static final int TAKE_PHOTO = 7;
+    private static final int CAMERA_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION
+            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
     private static final int GENERATED_TITLE_LENGTH = 48;
 
     private NoteStore store;
@@ -63,12 +76,32 @@ public class NoteEditor extends Activity {
     private boolean authenticated;
     private CheckBox pinned;
     private boolean pasteOnFocus;
+    private String originalFormatting = "";
+    private long displayedDate;
+    private Bundle deferredState;
+    private NoteBodyEditor bodyEditor;
+    private NoteEditorTools tools;
+    private Uri capture;
+    private int photoStart;
+    private int photoEnd;
+    private boolean saved;
+    private boolean importing;
+    private final ArrayList<String> draftImages = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         store = new NoteStore(this);
         folders = new FolderStore(this);
+        deferredState = state;
+        displayedDate = state == null ? System.currentTimeMillis() : state.getLong("displayedDate");
+        if (state != null) {
+            capture = state.getParcelable("capture");
+            photoStart = state.getInt("photoStart");
+            photoEnd = state.getInt("photoEnd");
+            ArrayList<String> restored = state.getStringArrayList("draftImages");
+            if (restored != null) draftImages.addAll(restored);
+        }
 
         Intent intent = getIntent();
         String action = intent.getAction();
@@ -117,18 +150,24 @@ public class NoteEditor extends Activity {
                     updateFolder();
                 }));
         pinned = (CheckBox) findViewById(R.id.editor_pinned);
-        TextView heading = (TextView) findViewById(R.id.editor_heading);
-        heading.setText(previous == null ? R.string.new_note : R.string.edit_note);
         TextView detail = (TextView) findViewById(R.id.editor_updated);
         if (previous != null) {
+            originalFormatting = store.readFormatting(uri);
             title.setText(previous.title);
-            body.setText(previous.body);
+            body.setText(NoteFormatting.decode(this, previous.body, originalFormatting));
             pinned.setChecked(previous.pinned);
-            if (previous.lastUpdated() > 0) {
-                detail.setText(getString(R.string.updated_at, previous.formatUpdated(this)));
-                detail.setVisibility(View.VISIBLE);
-            }
+            if (previous.lastUpdated() > 0) displayedDate = previous.lastUpdated();
         }
+        detail.setText(DateFormat.format("yyyy/MM/dd HH:mm", displayedDate));
+        if (deferredState != null && deferredState.containsKey("draftBody")) {
+            title.setText(deferredState.getString("draftTitle"));
+            body.setText(NoteFormatting.decode(this, deferredState.getString("draftBody"),
+                    deferredState.getString("draftFormatting")));
+            pinned.setChecked(deferredState.getBoolean("draftPinned"));
+            body.setSelection(Math.min(body.length(), deferredState.getInt("selectionStart")),
+                    Math.min(body.length(), deferredState.getInt("selectionEnd")));
+        }
+        deferredState = null;
         pasteOnFocus = paste;
         if (prefs.showWords()) {
             TextView words = (TextView) findViewById(R.id.editor_words);
@@ -142,19 +181,45 @@ public class NoteEditor extends Activity {
                 @Override public void afterTextChanged(Editable text) {}
             });
         }
-        findViewById(R.id.editor_back).setOnClickListener(view -> onBackPressed());
-        findViewById(R.id.editor_save).setOnClickListener(view -> saveAndClose(false));
-        findViewById(R.id.editor_more).setOnClickListener(this::showActions);
+        LinearLayout header = (LinearLayout) findViewById(R.id.editor_header);
+        headerButton(header, Icon.BACK, getString(R.string.back)).setOnClickListener(view -> onBackPressed());
+        header.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        ImageButton undo = headerButton(header, Icon.UNDO, "撤销");
+        ImageButton redo = headerButton(header, Icon.REDO, "重做");
+        headerButton(header, Icon.MORE, getString(R.string.more_actions)).setOnClickListener(this::showActions);
+        headerButton(header, Icon.CHECK, getString(R.string.save_note)).setOnClickListener(view -> saveAndClose(false));
+        bodyEditor = new NoteBodyEditor(title, body, undo, redo);
+        tools = new NoteEditorTools(this, bodyEditor, previous != null && previous.locked, this::chooseImage);
+    }
+
+    private ImageButton headerButton(LinearLayout header, Icon icon, String label) {
+        ImageButton button = NoteEditorTools.iconButton(this, icon, label, getResources().getColor(R.color.ink));
+        int size = FolderDialogs.dp(this, 48);
+        header.addView(button, new LinearLayout.LayoutParams(size, size));
+        return button;
     }
 
     private void updateFolder() {
-        category.setText(getString(R.string.filter_label, folders.name(folder)));
+        category.setText("|  " + getString(R.string.filter_label, folders.name(folder)));
     }
 
     @Override
     protected void onSaveInstanceState(Bundle state) {
         state.putLong(STATE_FOLDER, folder);
         state.putBoolean(STATE_VERIFYING, verifying);
+        state.putLong("displayedDate", displayedDate);
+        state.putParcelable("capture", capture);
+        state.putInt("photoStart", photoStart);
+        state.putInt("photoEnd", photoEnd);
+        state.putStringArrayList("draftImages", draftImages);
+        if (body != null) {
+            state.putString("draftTitle", title.getText().toString());
+            state.putString("draftBody", body.getText().toString());
+            state.putString("draftFormatting", NoteFormatting.encode(body.getText()));
+            state.putBoolean("draftPinned", pinned.isChecked());
+            state.putInt("selectionStart", bodyEditor.start());
+            state.putInt("selectionEnd", bodyEditor.end());
+        }
         super.onSaveInstanceState(state);
     }
 
@@ -206,7 +271,7 @@ public class NoteEditor extends Activity {
     public void onBackPressed() {
         if (body == null) {
             super.onBackPressed();
-        } else {
+        } else if (!tools.close()) {
             saveAndClose(true);
         }
     }
@@ -230,13 +295,15 @@ public class NoteEditor extends Activity {
             return;
         }
         try {
-            Uri saved = store.save(uri, previous, headline.isEmpty() ? generatedTitle(content) : headline,
-                    content, folder, pinned.isChecked());
-            if (saved == null) {
+            String formatting = NoteFormatting.encode(body.getText());
+            Uri savedUri = store.save(uri, previous, headline.isEmpty() ? generatedTitle(content) : headline,
+                    content, folder, pinned.isChecked(), originalFormatting, formatting);
+            if (savedUri == null) {
                 toast(R.string.note_missing);
                 return;
             }
-            Intent result = new Intent(saved.toString(), saved);
+            saved = true;
+            Intent result = new Intent(savedUri.toString(), savedUri);
             if (previous == null || !previous.locked) {
                 result.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             }
@@ -340,7 +407,7 @@ public class NoteEditor extends Activity {
     }
 
     private void refreshWords(TextView words, CharSequence text) {
-        words.setText(getString(R.string.editor_word_count, Character.codePointCount(text, 0, text.length())));
+        words.setText(getString(R.string.editor_word_count, NoteFormatting.count(text)));
     }
 
     private void exportNote() {
@@ -348,6 +415,79 @@ public class NoteEditor extends Activity {
             return;
         }
         NoteExport.chooseDestination(this, EXPORT_TEXT, NoteExport.Format.TEXT, documentTitle());
+    }
+
+    private void chooseImage() {
+        if (importing) return;
+        new AlertDialog.Builder(this).setTitle("插入图片")
+                .setItems(new String[]{"从相册选择", "拍照"}, (dialog, index) -> {
+                    photoStart = bodyEditor.start();
+                    photoEnd = bodyEditor.end();
+                    if (index == 0) launchGallery();
+                    else launchCamera();
+                }).setNegativeButton("取消", null).show();
+    }
+
+    private void launchGallery() {
+        Intent gallery = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("image/*");
+        try {
+            startActivityForResult(gallery, PICK_PHOTO);
+        } catch (ActivityNotFoundException error) {
+            Toast.makeText(this, "没有可用的相册应用", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void launchCamera() {
+        capture = NoteImageProvider.captureUri(this);
+        Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(MediaStore.EXTRA_OUTPUT, capture).addFlags(CAMERA_FLAGS);
+        if (Build.VERSION.SDK_INT >= 16) camera.setClipData(ClipData.newRawUri("photo", capture));
+        try {
+            startActivityForResult(camera, TAKE_PHOTO);
+        } catch (ActivityNotFoundException | SecurityException error) {
+            discardCapture(capture);
+            capture = null;
+            Toast.makeText(this, "无法打开相机", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void importPhoto(Uri source, boolean camera) {
+        importing = true;
+        int start = photoStart;
+        int end = photoEnd;
+        AlertDialog progress = new AlertDialog.Builder(this).setMessage("正在导入图片…")
+                .setCancelable(false).show();
+        new Thread(() -> {
+            String result = null;
+            try {
+                result = NoteImages.importPhoto(this, source);
+            } catch (IOException | RuntimeException error) {
+                Log.w(TAG, "Note image could not be imported", error);
+            } finally {
+                if (camera) discardCapture(source);
+            }
+            String name = result;
+            runOnUiThread(() -> {
+                importing = false;
+                if (isFinishing() || (Build.VERSION.SDK_INT >= 17 && isDestroyed())) {
+                    if (name != null) NoteImages.file(this, name).delete();
+                    return;
+                }
+                progress.dismiss();
+                if (name != null && bodyEditor.addPhoto(name, start, end)) {
+                    draftImages.add(name);
+                } else {
+                    if (name != null) NoteImages.file(this, name).delete();
+                    Toast.makeText(this, "无法导入这张图片，请重试", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }, "note-image-import").start();
+    }
+
+    private void discardCapture(Uri source) {
+        revokeUriPermission(source, CAMERA_FLAGS);
+        NoteImageProvider.captureFile(this, source).delete();
     }
 
     @Override
@@ -363,10 +503,34 @@ public class NoteEditor extends Activity {
             showEditor(false);
             return;
         }
+        if (requestCode == PICK_PHOTO && body != null && resultCode == RESULT_OK
+                && result != null && result.getData() != null) {
+            importPhoto(result.getData(), false);
+            return;
+        }
+        if (requestCode == TAKE_PHOTO && capture != null) {
+            Uri source = capture;
+            capture = null;
+            if (body != null && resultCode == RESULT_OK) importPhoto(source, true);
+            else discardCapture(source);
+            return;
+        }
         if (requestCode == EXPORT_TEXT && body != null && resultCode == RESULT_OK
                 && result != null && result.getData() != null) {
             NoteActions.writeText(this, result, documentText());
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (isFinishing()) {
+            if (capture != null) discardCapture(capture);
+            String used = saved && body != null ? NoteFormatting.encode(body.getText()) : "";
+            for (String name : draftImages) {
+                if (!used.contains("\"" + name + "\"")) NoteImages.file(this, name).delete();
+            }
+        }
+        super.onDestroy();
     }
 
     private void toast(int message) {

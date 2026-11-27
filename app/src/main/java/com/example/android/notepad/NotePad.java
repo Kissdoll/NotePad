@@ -138,6 +138,7 @@ public final class NotePad {
          * <P>Type: TEXT</P>
          */
         public static final String COLUMN_NAME_NOTE = "note";
+        static final String COLUMN_NAME_FORMATTING = "body_formatting";
 
         /**
          * Column name for the creation timestamp

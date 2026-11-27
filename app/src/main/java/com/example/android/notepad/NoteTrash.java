@@ -6,7 +6,9 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static com.example.android.notepad.NotePad.Notes.*;
 
@@ -16,6 +18,7 @@ final class NoteTrash {
     static final long RETENTION = RETENTION_DAYS * DAY;
     static final String ACTIVE = COLUMN_NAME_DELETED + "=0";
     static final String RECENT = COLUMN_NAME_DELETED + ">0 AND " + COLUMN_NAME_DELETED + ">?";
+    private static final String EXPIRED = COLUMN_NAME_DELETED + ">0 AND " + COLUMN_NAME_DELETED + "<=?";
     private static final String MATCH_ENTRY = _ID + "=? AND " + COLUMN_NAME_DELETED + "=? AND " + RECENT;
 
     static final class Entry {
@@ -68,16 +71,40 @@ final class NoteTrash {
     }
 
     boolean remove(Entry entry, long now) {
-        return database().delete(TABLE_NAME, MATCH_ENTRY, args(entry, now)) == 1;
+        return removeWithPhotos(MATCH_ENTRY, args(entry, now)) == 1;
     }
 
     int prune(long now) {
-        return prune(database(), now);
+        return removeWithPhotos(EXPIRED, new String[]{cutoff(now)});
     }
 
     static int prune(SQLiteDatabase db, long now) {
-        return db.delete(TABLE_NAME, COLUMN_NAME_DELETED + ">0 AND " + COLUMN_NAME_DELETED + "<=?",
-                new String[]{cutoff(now)});
+        return db.delete(TABLE_NAME, EXPIRED, new String[]{cutoff(now)});
+    }
+
+    private int removeWithPhotos(String selection, String[] arguments) {
+        SQLiteDatabase db = database();
+        Set<String> photos = new HashSet<>();
+        int removed;
+        db.beginTransaction();
+        try {
+            try (Cursor rows = db.query(TABLE_NAME, new String[]{COLUMN_NAME_FORMATTING},
+                    selection, arguments, null, null, null)) {
+                while (rows.moveToNext()) NoteFormatting.collectPhotos(rows.getString(0), photos);
+            }
+            removed = db.delete(TABLE_NAME, selection, arguments);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        for (String photo : photos) {
+            try (Cursor references = db.query(TABLE_NAME, new String[]{_ID},
+                    COLUMN_NAME_FORMATTING + " LIKE ?",
+                    new String[]{"%\"" + photo + "\"%"}, null, null, null, "1")) {
+                if (!references.moveToFirst()) NoteImages.file(context, photo).delete();
+            }
+        }
+        return removed;
     }
 
     static int daysLeft(long deletedAt, long now) {

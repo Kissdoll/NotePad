@@ -7,6 +7,9 @@ import android.content.CursorLoader;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.test.InstrumentationTestCase;
 import android.test.RenamingDelegatingContext;
 
@@ -107,7 +110,7 @@ public class NoteFeaturesTest extends InstrumentationTestCase {
             NotePadProvider.DatabaseHelper helper = new NotePadProvider.DatabaseHelper(isolated);
             try {
                 SQLiteDatabase migrated = helper.getReadableDatabase();
-                assertEquals(5, migrated.getVersion());
+                assertEquals(6, migrated.getVersion());
                 try (Cursor cursor = migrated.query(TABLE_NAME, null, null, null, null, null, null)) {
                     assertTrue(cursor.moveToFirst());
                     assertEquals(7, cursor.getInt(cursor.getColumnIndexOrThrow(_ID)));
@@ -118,6 +121,7 @@ public class NoteFeaturesTest extends InstrumentationTestCase {
                     assertEquals(200L, note.modified);
                     assertEquals("", note.category);
                     assertFalse(note.pinned);
+                    assertEquals("", cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_NAME_FORMATTING)));
                     assertFalse(cursor.moveToNext());
                 }
             } finally {
@@ -144,7 +148,7 @@ public class NoteFeaturesTest extends InstrumentationTestCase {
             NotePadProvider.DatabaseHelper helper = new NotePadProvider.DatabaseHelper(isolated);
             try {
                 SQLiteDatabase migrated = helper.getReadableDatabase();
-                assertEquals(5, migrated.getVersion());
+                assertEquals(6, migrated.getVersion());
                 try (Cursor notes = migrated.query(TABLE_NAME, null, null, null, null, null, "_id")) {
                     assertTrue(notes.moveToFirst());
                     NoteStore.Note first = new NoteStore.Note(notes);
@@ -168,6 +172,27 @@ public class NoteFeaturesTest extends InstrumentationTestCase {
         } finally {
             isolated.deleteDatabase(databaseName);
         }
+    }
+
+    public void testFormattingPersistsAndFollowsAnAssistantAppend() {
+        SpannableStringBuilder body = new SpannableStringBuilder("Selected text");
+        int color = 0xff265bb3;
+        NoteFormatting.apply(body, 0, 8, NoteFormatting.Kind.COLOR, color, false);
+        String formatting = NoteFormatting.encode(body);
+        Uri uri = store.save(null, null, category, body.toString(), FolderStore.ROOT, false, "", formatting);
+        inserted.add(uri);
+        assertEquals(formatting, store.readFormatting(uri));
+        NoteStore.Note original = store.read(uri);
+        ContentValues change = new ContentValues();
+        change.put(COLUMN_NAME_NOTE, original.body + "\nNew line");
+        assertTrue(store.applyAssistantChange(original, change));
+        String updated = store.read(uri).body;
+        Spanned restored = (Spanned) NoteFormatting.decode(context, updated, store.readFormatting(uri));
+        ForegroundColorSpan[] colors = restored.getSpans(0, restored.length(), ForegroundColorSpan.class);
+        assertEquals(1, colors.length);
+        assertEquals(8, restored.getSpanEnd(colors[0]));
+        assertEquals(color, colors[0].getForegroundColor());
+        assertFalse(NoteFormatting.decode(context, "Rewritten text", formatting) instanceof Spanned);
     }
 
     public void testFolderTreeMoveRenameAndDeletePreserveNotes() {

@@ -37,6 +37,10 @@
             android:exported="false">
             <grant-uri-permission android:pathPrefix="/notes/" />
         </provider>
+        <provider android:name=".NoteImageProvider"
+            android:authorities="${applicationId}.camera"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <activity android:name="NotesList"
             android:label="@string/app_name"

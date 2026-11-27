@@ -64,6 +64,7 @@
     <string name="avatar_gallery_description">点选形象查看动态预览。</string>
     <string name="avatar_use">选择</string>
     <string name="avatar_applied">已更换形象</string>
-    <string name="editor_word_count">正文 %1$d 字</string>
+    <string name="editor_word_count">|  %1$d 字</string>
+    <string name="editor_pin_short">置顶</string>
     <string name="icon_back">返回</string>
 </resources>

@@ -91,11 +91,11 @@ public final class RecordFeaturesTest extends InstrumentationTestCase {
         NotePadProvider.DatabaseHelper helper = new NotePadProvider.DatabaseHelper(context);
         try (SQLiteDatabase db = SQLiteDatabase.create(null)) {
             helper.onCreate(db);
-            db.setVersion(5);
+            db.setVersion(6);
             ContentValues original = new ContentValues(1);
             original.put(COLUMN_NAME_TITLE, "Existing note");
             db.insertOrThrow(TABLE_NAME, null, original);
-            helper.onUpgrade(db, 4, 5);
+            helper.onUpgrade(db, 5, 6);
             try (Cursor rows = db.query(TABLE_NAME, new String[]{COLUMN_NAME_TITLE}, null, null, null, null, null)) {
                 assertTrue(rows.moveToFirst());
                 assertEquals("Existing note", rows.getString(0));
