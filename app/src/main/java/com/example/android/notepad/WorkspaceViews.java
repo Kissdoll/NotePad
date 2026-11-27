@@ -90,6 +90,32 @@ final class WorkspaceViews {
         return button;
     }
 
+    void promptCard(LinearLayout row, NoteIcons.Icon symbol, String label, int height, Runnable run) {
+        LinearLayout card = column();
+        card.setGravity(Gravity.CENTER);
+        card.setMinimumHeight(dp(height));
+        card.setPadding(dp(3), dp(5), dp(3), dp(5));
+        card.setBackgroundResource(R.drawable.note_button_soft);
+        card.setFocusable(true);
+        card.setContentDescription(label);
+        card.setOnClickListener(view -> run.run());
+
+        ImageView icon = new ImageView(context);
+        NoteIcons.show(icon, symbol, color(R.color.accent));
+        card.addView(icon, new LinearLayout.LayoutParams(dp(23), dp(23)));
+        TextView caption = text(label, 13, R.color.ink, true);
+        caption.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams captionParams = new LinearLayout.LayoutParams(-1, -2);
+        captionParams.topMargin = dp(3);
+        card.addView(caption, captionParams);
+        if (Build.VERSION.SDK_INT >= 16) {
+            caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        cardParams.setMargins(dp(4), 0, dp(4), dp(7));
+        row.addView(card, cardParams);
+    }
+
     void action(LinearLayout row, NoteIcons.Icon symbol, int label, int fill, int tint, boolean enabled,
             View.OnClickListener click) {
         LinearLayout cell = column();

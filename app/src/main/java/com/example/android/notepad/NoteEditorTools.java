@@ -9,11 +9,14 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.text.InputFilter;
 import android.text.Layout;
+import android.view.Gravity;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -29,6 +32,7 @@ final class NoteEditorTools {
     private final NoteBodyEditor editor;
     private final ScrollView container;
     private final LinearLayout options;
+    private final LinearLayout toolbar;
     private final ImageButton[] toolButtons = new ImageButton[4];
     private final boolean locked;
     private final int ink;
@@ -47,7 +51,7 @@ final class NoteEditorTools {
         ink = color(R.color.ink);
         accent = color(R.color.accent);
         tile = color(R.color.paper);
-        LinearLayout toolbar = (LinearLayout) activity.findViewById(R.id.editor_toolbar);
+        toolbar = (LinearLayout) activity.findViewById(R.id.editor_toolbar);
         Icon[] icons = {Icon.WRITING, Icon.FORMAT, Icon.FONT, Icon.ALIGN_LEFT, Icon.CHECKBOX, Icon.PHOTO};
         String[] labels = {"AI 写作", "正文格式", "字体、字号和颜色", "段落格式", "当前行勾选框", "插入图片"};
         for (int i = 0; i < icons.length; i++) {
@@ -80,9 +84,14 @@ final class NoteEditorTools {
 
     boolean close() {
         if (active == null) return false;
+        if (active == Panel.WRITING) {
+            InputMethodManager keyboard = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (keyboard != null) keyboard.hideSoftInputFromWindow(container.getWindowToken(), 0);
+        }
         active = null;
         writingRequest++;
         container.setVisibility(View.GONE);
+        toolbar.setVisibility(View.VISIBLE);
         options.removeAllViews();
         updateIcons();
         return true;
@@ -101,6 +110,7 @@ final class NoteEditorTools {
         InputMethodManager keyboard = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
         if (keyboard != null) keyboard.hideSoftInputFromWindow(editor.input.getWindowToken(), 0);
         active = panel;
+        toolbar.setVisibility(panel == Panel.WRITING ? View.GONE : View.VISIBLE);
         container.setVisibility(View.VISIBLE);
         updateIcons();
         switch (panel) {
@@ -125,7 +135,8 @@ final class NoteEditorTools {
         int screen = activity.getResources().getDisplayMetrics().heightPixels;
         options.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        container.getLayoutParams().height = Math.min(options.getMeasuredHeight(), screen * 44 / 100);
+        int heightLimit = screen * (active == Panel.WRITING ? 47 : 44) / 100;
+        container.getLayoutParams().height = Math.min(options.getMeasuredHeight(), heightLimit);
         container.requestLayout();
         container.scrollTo(0, 0);
     }
@@ -275,43 +286,81 @@ final class NoteEditorTools {
     }
 
     private void showWriting() {
-        TextView heading = caption("AI 写作");
-        heading.setTypeface(Typeface.DEFAULT_BOLD);
-        heading.setTextSize(17);
-        caption("生成时将把当前选区或正文发送到百炼。");
-        LinearLayout entry = row();
+        WorkspaceViews views = new WorkspaceViews(activity);
+        LinearLayout header = views.row();
+        header.setPadding(dp(6), 0, 0, 0);
+        TextView heading = views.text("AI 写作", 22, R.color.ink, true);
+        header.addView(heading);
+        boolean configured = !new WorkspacePrefs(activity).token().isEmpty();
+        TextView status = views.text(configured ? "已配置百炼" : "待配置百炼", 11, R.color.accent, true);
+        status.setPadding(dp(8), dp(3), dp(8), dp(3));
+        status.setBackgroundDrawable(solid(color(R.color.accent_soft), 12));
+        LinearLayout.LayoutParams badge = new LinearLayout.LayoutParams(-2, -2);
+        badge.leftMargin = dp(9);
+        header.addView(status, badge);
+        header.addView(new View(activity), new LinearLayout.LayoutParams(0, 1, 1f));
+        ImageButton dismiss = iconButton(activity, Icon.CLOSE, "关闭 AI 写作", ink);
+        dismiss.setOnClickListener(view -> close());
+        header.addView(dismiss, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        options.addView(header);
+
+        LinearLayout entry = views.row();
+        entry.setBackgroundDrawable(solid(tile, 24));
+        entry.setPadding(dp(12), 0, dp(4), 0);
+        LinearLayout.LayoutParams entryParams = new LinearLayout.LayoutParams(-1, -2);
+        entryParams.setMargins(dp(4), dp(5), dp(4), 0);
+        options.addView(entry, entryParams);
+        ImageView writingIcon = new ImageView(activity);
+        NoteIcons.show(writingIcon, Icon.WRITING, accent);
+        entry.addView(writingIcon, new LinearLayout.LayoutParams(dp(25), dp(25)));
         EditText prompt = new EditText(activity);
         prompt.setTextSize(14);
         prompt.setHint("输入创作要求");
+        prompt.setTextColor(ink);
+        prompt.setHintTextColor(color(R.color.faint_ink));
+        prompt.setBackgroundDrawable(null);
+        prompt.setPadding(dp(9), 0, 0, 0);
+        prompt.setGravity(Gravity.CENTER_VERTICAL);
         prompt.setSingleLine(true);
+        prompt.setImeOptions(EditorInfo.IME_ACTION_SEND);
         prompt.setFilters(new InputFilter[]{new InputFilter.LengthFilter(1500)});
-        entry.addView(prompt, new LinearLayout.LayoutParams(0, dp(48), 4));
+        entry.addView(prompt, new LinearLayout.LayoutParams(0, dp(48), 1f));
         ImageButton send = iconButton(activity, Icon.SEND, "发送创作要求", accent);
         entry.addView(send, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        send.setOnClickListener(view -> {
+        Runnable submit = () -> {
             String request = prompt.getText().toString().trim();
             if (request.isEmpty()) toast("请输入创作要求");
             else requestWriting(request, false, false);
-        });
-        String[][] actions = {
-                {"总结", "总结要点，保留关键事实和结论"},
-                {"润色", "润色语言和表达，保留原意"},
-                {"缩写", "缩短原文，保留核心信息"},
-                {"扩写", "在不编造事实的前提下扩写原文"},
-                {"续写", "接着原文续写，只提供新增段落"},
-                {"修正语法", "修正语法、错别字和标点，保留原意"},
-                {"智能排版", "按主题重排段落，视需要加入小标题和列表"},
-                {"朋友圈文案", "基于原文写一段适合朋友圈的中文文案"},
-                {"小红书文案", "基于原文写一段适合小红书的中文文案"}
         };
-        for (int i = 0; i < actions.length; i += 3) {
-            LinearLayout line = row();
-            for (int j = i; j < i + 3; j++) {
-                String label = actions[j][0];
-                String requirement = actions[j][1];
-                choice(line, label, () -> requestWriting(requirement, true, "续写".equals(label)), false);
-            }
-        }
+        send.setOnClickListener(view -> submit.run());
+        prompt.setOnEditorActionListener((view, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_SEND) return false;
+            submit.run();
+            return true;
+        });
+        TextView disclosure = caption("生成时将把当前选区或正文发送到百炼。");
+        disclosure.setPadding(dp(6), dp(6), dp(6), dp(9));
+
+        LinearLayout editing = writingRow(views);
+        writingPreset(views, editing, Icon.DOCUMENT, "总结", "总结要点，保留关键事实和结论");
+        writingPreset(views, editing, Icon.SPARKLE, "润色", "润色语言和表达，保留原意");
+        LinearLayout length = writingRow(views);
+        writingPreset(views, length, Icon.SHRINK_TEXT, "缩写", "缩短原文，保留核心信息");
+        writingPreset(views, length, Icon.EXPAND_TEXT, "扩写", "在不编造事实的前提下扩写原文");
+        LinearLayout finishing = writingRow(views);
+        writingPreset(views, finishing, Icon.PENCIL, "续写", "接着原文续写，只提供新增段落");
+        writingPreset(views, finishing, Icon.SPELLCHECK, "修正语法", "修正语法、错别字和标点，保留原意");
+        writingPreset(views, finishing, Icon.FORMAT, "智能排版", "按主题重排段落，视需要加入小标题和列表");
+    }
+
+    private LinearLayout writingRow(WorkspaceViews views) {
+        LinearLayout line = views.row();
+        options.addView(line, new LinearLayout.LayoutParams(-1, -2));
+        return line;
+    }
+
+    private void writingPreset(WorkspaceViews views, LinearLayout row, Icon icon, String label, String requirement) {
+        views.promptCard(row, icon, label, 58, () -> requestWriting(requirement, true, "续写".equals(label)));
     }
 
     private void requestWriting(String requirement, boolean needsText, boolean continuation) {

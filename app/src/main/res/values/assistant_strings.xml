@@ -46,6 +46,16 @@
     <string name="assistant_canceled">已取消本次操作。</string>
     <string name="ask_notes">总结笔记</string>
     <string name="ask_tasks">分析待办</string>
+    <string name="assistant_tips_expand">用法提示 ▾</string>
+    <string name="assistant_tips_collapse">用法提示 ▴</string>
+    <string name="assistant_tip_find">查找笔记</string>
+    <string name="assistant_tip_create_note">新建笔记</string>
+    <string name="assistant_tip_create_task">新建待办</string>
+    <string name="assistant_tip_pin">置顶笔记</string>
+    <string name="assistant_example_find">查找笔记 项目</string>
+    <string name="assistant_example_create_note">新建笔记：会议｜记录讨论结果</string>
+    <string name="assistant_example_create_task">新建待办：整理实验报告</string>
+    <string name="assistant_example_pin">置顶笔记 会议</string>
     <string name="voice_start">说话</string>
     <string name="voice_stop">结束录音并识别</string>
     <string name="voice_read">朗读</string>

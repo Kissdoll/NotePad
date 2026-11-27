@@ -32,6 +32,8 @@ final class AssistantPage implements AssistantVoice.Listener {
     private final LinearLayout messages;
     private final ScrollView thread;
     private final LinearLayout prompts;
+    private final Button promptToggle;
+    private final ScrollView promptCards;
     private final Button cancelDictation;
     private final LinearLayout controls;
     private final EditText question;
@@ -80,9 +82,31 @@ final class AssistantPage implements AssistantVoice.Listener {
         root.addView(thread, new LinearLayout.LayoutParams(-1, 0, 1f));
         bubble(activity.getString(R.string.assistant_welcome), false);
 
-        prompts = views.row();
-        addPrompt(prompts, R.string.ask_tasks);
-        addPrompt(prompts, R.string.ask_notes);
+        prompts = views.column();
+        promptToggle = views.button(R.string.assistant_tips_collapse,
+                view -> showPromptCards(!promptCardsVisible()));
+        prompts.addView(promptToggle, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout guide = views.column();
+        guide.setPadding(0, views.dp(5), 0, 0);
+        promptCards = views.scroll(guide);
+        int guideHeight = Math.min(views.dp(185), activity.getResources().getDisplayMetrics().heightPixels / 4);
+        prompts.addView(promptCards, new LinearLayout.LayoutParams(-1, guideHeight));
+
+        LinearLayout overview = promptRow(guide);
+        views.promptCard(overview, NoteIcons.Icon.TASK, activity.getString(R.string.ask_tasks), 52,
+                () -> submit(activity.getString(R.string.ask_tasks), false));
+        views.promptCard(overview, NoteIcons.Icon.DOCUMENT, activity.getString(R.string.ask_notes), 52,
+                () -> submit(activity.getString(R.string.ask_notes), false));
+
+        LinearLayout lookup = promptRow(guide);
+        addExample(lookup, NoteIcons.Icon.SEARCH, R.string.assistant_tip_find, R.string.assistant_example_find);
+        views.promptCard(lookup, NoteIcons.Icon.MIC, activity.getString(R.string.quick_note), 52, this::startQuickNote);
+
+        LinearLayout actions = promptRow(guide);
+        addExample(actions, NoteIcons.Icon.PENCIL, R.string.assistant_tip_create_note, R.string.assistant_example_create_note);
+        addExample(actions, NoteIcons.Icon.CHECKBOX, R.string.assistant_tip_create_task, R.string.assistant_example_create_task);
+        addExample(actions, NoteIcons.Icon.PIN, R.string.assistant_tip_pin, R.string.assistant_example_pin);
+
         LinearLayout.LayoutParams promptsParams = new LinearLayout.LayoutParams(-1, -2);
         promptsParams.setMargins(views.dp(20), 0, views.dp(20), views.dp(1));
         root.addView(prompts, promptsParams);
@@ -100,7 +124,10 @@ final class AssistantPage implements AssistantVoice.Listener {
         LinearLayout composer = views.row();
         composer.setPadding(views.dp(20), views.dp(3), views.dp(20), views.dp(8));
         microphone = views.icon(NoteIcons.Icon.MIC, R.string.voice_start, view -> {
-            if (!working) voiceToggle();
+            if (!working) {
+                showPromptCards(false);
+                voiceToggle();
+            }
         });
         composer.addView(microphone, new LinearLayout.LayoutParams(views.dp(48), views.dp(48)));
         question = new EditText(activity);
@@ -112,6 +139,9 @@ final class AssistantPage implements AssistantVoice.Listener {
         question.setSingleLine(true);
         question.setImeOptions(EditorInfo.IME_ACTION_SEND);
         question.setFilters(new InputFilter[]{new InputFilter.LengthFilter(1000)});
+        question.setOnFocusChangeListener((view, focused) -> {
+            if (focused) showPromptCards(false);
+        });
         question.setBackgroundResource(R.drawable.note_search_field);
         question.setPadding(views.dp(9), 0, views.dp(9), 0);
         LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(0, views.dp(48), 1f);
@@ -169,11 +199,33 @@ final class AssistantPage implements AssistantVoice.Listener {
         voiceState(R.string.voice_ready);
     }
 
-    private void addPrompt(LinearLayout row, int prompt) {
-        Button button = views.button(prompt, view -> submit(activity.getString(prompt), false));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1f);
-        params.rightMargin = row.getChildCount() == 0 ? views.dp(8) : 0;
-        row.addView(button, params);
+    private LinearLayout promptRow(LinearLayout guide) {
+        LinearLayout row = views.row();
+        guide.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        return row;
+    }
+
+    private boolean promptCardsVisible() {
+        return promptCards.getVisibility() == View.VISIBLE;
+    }
+
+    private void showPromptCards(boolean visible) {
+        promptCards.setVisibility(visible ? View.VISIBLE : View.GONE);
+        promptToggle.setText(visible ? R.string.assistant_tips_collapse : R.string.assistant_tips_expand);
+        if (visible) {
+            InputMethodManager keyboard = (InputMethodManager) activity.getSystemService(Activity.INPUT_METHOD_SERVICE);
+            if (keyboard != null) keyboard.hideSoftInputFromWindow(question.getWindowToken(), 0);
+            question.clearFocus();
+        }
+    }
+
+    private void addExample(LinearLayout row, NoteIcons.Icon icon, int label, int example) {
+        views.promptCard(row, icon, activity.getString(label), 52, () -> {
+            if (working || voice.busy()) return;
+            question.setText(example);
+            question.setSelection(question.length());
+            showPromptCards(false);
+        });
     }
 
     private void submit(String query, boolean spoken) {
@@ -181,6 +233,7 @@ final class AssistantPage implements AssistantVoice.Listener {
         if (words.isEmpty() || working || voice.busy()) return;
         boolean recordingNote = dictating;
         dictating(false);
+        showPromptCards(false);
         InputMethodManager keyboard = (InputMethodManager) activity.getSystemService(Activity.INPUT_METHOD_SERVICE);
         if (keyboard != null) keyboard.hideSoftInputFromWindow(question.getWindowToken(), 0);
         question.setText("");

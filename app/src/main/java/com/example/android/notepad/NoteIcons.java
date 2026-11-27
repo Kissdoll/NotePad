@@ -12,7 +12,8 @@ final class NoteIcons {
     enum Icon {
         FOLDER, FOLDER_ADD, NOTES, UNFILED, LOCK, UNLOCK, PIN, TAG, DELETE, MORE, CHEVRON, TASK,
         MIC, STOP, SEND, PERSON, MOVE, EXPORT, DOCUMENT, BACK, UNDO, REDO, CHECK, WRITING, FORMAT,
-        FONT, ALIGN_LEFT, ALIGN_CENTER, ALIGN_RIGHT, CHECKBOX, PHOTO
+        FONT, ALIGN_LEFT, ALIGN_CENTER, ALIGN_RIGHT, CHECKBOX, PHOTO, CLOSE, SEARCH, PENCIL,
+        SPARKLE, SHRINK_TEXT, EXPAND_TEXT, SPELLCHECK
     }
 
     private NoteIcons() {}
@@ -30,6 +31,37 @@ final class NoteIcons {
         paint.setStrokeJoin(Paint.Join.ROUND);
         paint.setStyle(Paint.Style.STROKE);
         switch (icon) {
+            case CLOSE:
+                line(canvas, paint, 6, 6, 18, 18);
+                line(canvas, paint, 18, 6, 6, 18);
+                break;
+            case SEARCH:
+                canvas.drawCircle(10, 10, 5.5f, paint);
+                line(canvas, paint, 14, 14, 20, 20);
+                break;
+            case PENCIL:
+                line(canvas, paint, 4, 20, 5.5f, 14.5f, 16.5f, 3.5f, 20.5f, 7.5f, 9.5f, 18.5f, 4, 20);
+                line(canvas, paint, 14.5f, 5.5f, 18.5f, 9.5f);
+                break;
+            case SPARKLE:
+                line(canvas, paint, 11, 3, 13.5f, 9.5f, 20, 12, 13.5f, 14.5f, 11, 21, 8.5f, 14.5f,
+                        2, 12, 8.5f, 9.5f, 11, 3);
+                line(canvas, paint, 19, 3, 19, 7);
+                line(canvas, paint, 17, 5, 21, 5);
+                break;
+            case SHRINK_TEXT:
+            case EXPAND_TEXT:
+                if (icon == Icon.EXPAND_TEXT) canvas.scale(1, -1, 12, 12);
+                line(canvas, paint, 4, 5, 20, 5);
+                line(canvas, paint, 4, 19, 20, 19);
+                line(canvas, paint, 12, 9, 12, 15);
+                line(canvas, paint, 9, 12, 12, 15, 15, 12);
+                break;
+            case SPELLCHECK:
+                line(canvas, paint, 3, 14, 7, 4, 11, 14);
+                line(canvas, paint, 4.5f, 10.5f, 9.5f, 10.5f);
+                line(canvas, paint, 12, 16, 15.5f, 19.5f, 21, 13);
+                break;
             case BACK:
                 line(canvas, paint, 14, 5, 7, 12, 14, 19);
                 break;
