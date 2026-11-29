@@ -2,7 +2,7 @@
 
 本项目是《移动软件开发》期中实验。在课程 NotePad 示例上增加了**笔记时间戳**和**标题、正文查询**，并实现富文本编辑、图片插入、文件夹、排序与置顶、批量导出、待办、文档索引、最近删除、偏好设置和 AI 语音笔记。笔记、待办和文档索引保存在本机，配置百炼后可使用 AI 写作、联网分析及语音服务。
 
-[需求分析](#一需求分析) · [功能演示](#二功能演示与实现) · [系统设计](#三系统设计与数据存储) · [运行与验收](#四运行与验收) · [实验总结](#五实验总结)
+[需求分析](#一需求分析) · [功能演示](#二功能演示与实现) · [系统设计](#三系统设计与数据存储) · [运行与验收](#四运行与验收) · [项目亮点](#五项目亮点) · [实验总结](#六实验总结)
 
 ## 一、需求分析
 
@@ -31,21 +31,21 @@
 
 ## 二、功能演示与实现
 
-截图来自 Android 14 模拟器，使用演示笔记。点击图片可查看大图。
+截图来自 Android 14 模拟器。课程演示数据包含 7 条笔记、5 条待办和 4 个文件夹，覆盖置顶、父子文件夹、多选、截止日期和完成状态。点击图片可查看大图。
 
 ### 2.1 笔记首页、编辑与时间戳
 
-| 首页与时间戳 | 笔记编辑 |
+| 图 1 首页与时间戳 | 图 2 笔记编辑 |
 | :---: | :---: |
-| [<img src="docs/screenshots/report-home.png" alt="首页的笔记卡片下方显示时间戳，左下角是透明数字人，右下角是新建按钮" width="230">](docs/screenshots/report-home.png) | [<img src="docs/screenshots/report-editor.png" alt="编辑页显示标题、正文、修改时间、字数、分类与置顶" width="230">](docs/screenshots/report-editor.png) |
+| [<img src="docs/screenshots/report-home.png" alt="移动开发演示文件夹中的笔记列表，第一条为置顶笔记，卡片显示摘要和时间戳" width="230">](docs/screenshots/report-home.png) | [<img src="docs/screenshots/report-editor.png" alt="置顶的实验总览笔记显示时间、字数、分类和三条可勾选清单项" width="230">](docs/screenshots/report-editor.png) |
 
-在「笔记」首页，卡片显示标题、正文摘要和最近修改时间，例如 **2026年11月23日 07:42**。有修改时间时显示修改时间，否则使用创建时间。点右下角「＋」新建，点已有卡片进入编辑。编辑器在标题下方依次显示日期、实时字数、分类和置顶复选框。顶部有返回、撤销、重做、更多和保存。只填写正文时，应用取首行前 48 个 Unicode 字符作为标题。点击保存或从有内容的编辑页返回即可保存，空白新建页不会写入数据库。更多菜单提供复制、分享和单篇导出。
+在「笔记」首页，卡片显示标题、正文摘要和最近修改时间。有修改时间时显示修改时间，否则使用创建时间。图中的「移动开发实验总览」置顶后出现在列表首位，打开可查看含完成标记的正文清单。点右下角「＋」新建，点已有卡片进入编辑。编辑器在标题下方依次显示日期、实时字数、分类和置顶复选框。顶部有返回、撤销、重做、更多和保存。只填写正文时，应用取首行前 48 个 Unicode 字符作为标题。点击保存或从有内容的编辑页返回即可保存，空白新建页不会写入数据库。更多菜单提供复制、分享和单篇导出。
 
 [NoteEditor](app/src/main/java/com/example/android/notepad/NoteEditor.java) 收集表单内容，[NoteStore](app/src/main/java/com/example/android/notepad/NoteStore.java) 比较修改前后的值后提交，[NotePadProvider](app/src/main/java/com/example/android/notepad/NotePadProvider.java) 记录标题、正文或富文本样式的修改时间。单独移动、置顶、加锁、改标签或重要度时，仍可看到原来的内容编辑时间。
 
 #### 正文工具栏与 AI 写作
 
-| 字体与颜色面板 | AI 写作面板 |
+| 图 2a 字体与颜色面板 | 图 2b AI 写作面板 |
 | :---: | :---: |
 | [<img src="docs/screenshots/report-editor-format.png" alt="编辑器底部展开字体、字号和颜色面板" width="230">](docs/screenshots/report-editor-format.png) | [<img src="docs/screenshots/report-editor-writing.png" alt="AI 写作底部面板含关闭按钮、圆角创作输入框和按两张、两张、三张排列的功能卡片" width="230">](docs/screenshots/report-editor-writing.png) |
 
@@ -60,13 +60,23 @@
 
 点底栏的 AI 写作图标打开底部面板。面板顶部显示百炼配置状态和关闭按钮，下方是创作要求输入框。三排卡片依次是「总结／润色」「缩写／扩写」「续写／修正语法／智能排版」。AI 写作复用「我的」里配置的百炼连接，使用选中文字或当前正文作为素材。加锁笔记只在本地编辑。应用把文字范围和样式存为富文本记录，照片放在应用私有目录。导出文件以「[图片]」标记图片位置。
 
+#### 段落格式与插入图片
+
+| 图 2c 段落格式 | 图 2d 插入图片 |
+| :---: | :---: |
+| [<img src="docs/screenshots/report-editor-paragraph.png" alt="正文工具栏的段落格式面板提供左对齐、居中、右对齐和三种编号" width="230">](docs/screenshots/report-editor-paragraph.png) | [<img src="docs/screenshots/report-editor-image.png" alt="正文工具栏的插入图片菜单提供从相册选择和拍照" width="230">](docs/screenshots/report-editor-image.png) |
+
+**段落格式。** 将光标放在正文的一行，或选中多行，再点工具栏的段落图标。上排可选择左对齐、居中或右对齐，下排可添加圆点、数字或字母编号。
+
+**插入图片。** 点工具栏的图片图标，选择「从相册选择」或「拍照」。确认后图片嵌入当前笔记，保存后可重新打开查看。
+
 ### 2.2 标题和正文查询与排序
 
-| 正文查询 | 笔记排序 |
+| 图 3 正文查询 | 图 4 笔记排序 |
 | :---: | :---: |
-| [<img src="docs/screenshots/report-search.png" alt="搜索页输入 Hello 并选择正文范围，显示命中的笔记" width="230">](docs/screenshots/report-search.png) | [<img src="docs/screenshots/report-sort.png" alt="排序弹层提供修改时间和创建时间的两种方向，共四项" width="230">](docs/screenshots/report-sort.png) |
+| [<img src="docs/screenshots/report-search.png" alt="在移动开发演示文件夹的正文范围搜索 SQLite，结果命中笔记搜索验收" width="230">](docs/screenshots/report-search.png) | [<img src="docs/screenshots/report-sort.png" alt="移动开发演示文件夹的排序弹层显示按修改时间或创建时间排序的四种选项" width="230">](docs/screenshots/report-sort.png) |
 
-点击首页放大镜打开独立搜索页。「全部」匹配标题或正文，「标题」「正文」分别限制字段。从具体文件夹进入时，会先在该文件夹内查找。点分类条件可以移除该限制。清空关键词后，界面收起结果列表。可新建一条标题为「实验计划」、正文含「SQLite」的笔记，用「SQLite」分别在三个范围搜索，检查命中差异。
+点击首页放大镜打开独立搜索页。「全部」匹配标题或正文，「标题」「正文」分别限制字段。从具体文件夹进入时，会先在该文件夹内查找。点分类条件可以移除该限制。清空关键词后，界面收起结果列表。在「移动开发演示」中搜索 SQLite，选「标题」可找到「SQLite 数据库迁移」，选「正文」可找到「笔记搜索验收」，选「全部」可以看到两条。
 
 搜索在输入后等待约 160 毫秒，再用 CursorLoader 执行查询。[NotesSearch](app/src/main/java/com/example/android/notepad/NotesSearch.java) 负责范围切换和结果页，[NoteStore](app/src/main/java/com/example/android/notepad/NoteStore.java) 用参数化 SQL 构建查询，并转义百分号、下划线和反斜杠，使这些字符能按原样匹配。加锁和已删除笔记都不会被普通搜索返回。
 
@@ -74,9 +84,9 @@
 
 ### 2.3 文件夹、快捷操作与加锁
 
-| 文件夹侧栏 | 笔记多选模式 |
+| 图 5 文件夹侧栏 | 图 6 笔记多选模式 |
 | :---: | :---: |
-| [<img src="docs/screenshots/report-folders.png" alt="文件夹侧栏显示全部、未分类、已加锁和新建文件夹入口" width="230">](docs/screenshots/report-folders.png) | [<img src="docs/screenshots/report-selection.png" alt="长按进入多选模式，底部有置顶、加锁、删除、移动和更多" width="230">](docs/screenshots/report-selection.png) |
+| [<img src="docs/screenshots/report-folders.png" alt="文件夹侧栏显示三个顶层文件夹，验收记录缩进在移动开发演示下方" width="230">](docs/screenshots/report-folders.png) | [<img src="docs/screenshots/report-selection.png" alt="已选中两条实验笔记，底部显示置顶、加锁、删除和移动等批量操作" width="230">](docs/screenshots/report-selection.png) |
 
 - **文件夹**。点首页左上角当前分类打开侧栏，可查看全部、未分类、已加锁及自建文件夹。点文件夹加号创建，长按可重命名、改色、新建子文件夹、移动或删除。编辑页可以指定分类。删除文件夹会把它及子文件夹内的笔记移入「未分类」。
 - **快捷操作**。右滑卡片可以设置或清除 1～5 级重要度，左滑可置顶、编辑标签、加锁或删除，「更多」有移动等操作。置顶笔记以暖黄色卡片突出显示。重要度和标签是笔记属性，列表仍按照所选时间规则排序。
@@ -85,11 +95,22 @@
 
 [FolderStore](app/src/main/java/com/example/android/notepad/FolderStore.java) 用父文件夹 ID 表示层级，在事务中移动、删除文件夹和更新相关笔记，避免文件夹循环嵌套和孤立记录。[NoteSwipeList](app/src/main/java/com/example/android/notepad/NoteSwipeList.java) 判断手势方向，[NoteSelection](app/src/main/java/com/example/android/notepad/NoteSelection.java) 管理选中条目及批量操作，加锁验证由 [NoteLock](app/src/main/java/com/example/android/notepad/NoteLock.java) 处理。
 
+#### 单条笔记的左右滑动
+
+| 图 6a 左滑快捷操作 | 图 6b 右滑设置重要度 |
+| :---: | :---: |
+| [<img src="docs/screenshots/report-swipe-left.png" alt="左滑后当前笔记卡片显示置顶、标签、加锁、删除和更多按钮" width="230">](docs/screenshots/report-swipe-left.png) | [<img src="docs/screenshots/report-swipe-right.png" alt="右滑后当前笔记卡片显示 1 至 5 级重要度按钮" width="230">](docs/screenshots/report-swipe-right.png) |
+
+图 6a 和图 6b 以首页的「SQLite 数据库迁移」为例。两种手势都只展开当前笔记的操作面板。
+
+- **向左滑。** 面板显示置顶、标签、加锁、删除和更多。「更多」中可移动笔记，也可进入重要度设置。
+- **向右滑。** 面板直接显示 1 至 5 级重要度。点选数字即可设置。已设置重要度时，也可以清除。
+
 ### 2.4 导出笔记与管理文档
 
-| 导出格式选择 | 文档列表 |
+| 图 7 导出格式选择 | 图 8 文档列表 |
 | :---: | :---: |
-| [<img src="docs/screenshots/report-export.png" alt="导出菜单包含 Word、纯文本和 Markdown" width="230">](docs/screenshots/report-export.png) | [<img src="docs/screenshots/report-documents.png" alt="文档页显示格式筛选、排序、搜索和添加已有文档入口" width="230">](docs/screenshots/report-documents.png) |
+| [<img src="docs/screenshots/report-export.png" alt="选择实验总览笔记后可导出为 Word、纯文本或 Markdown" width="230">](docs/screenshots/report-export.png) | [<img src="docs/screenshots/report-documents.png" alt="文档页显示两条独立的导出记录，分别为移动开发实验总览的 Word 文件和 SQLite 数据库迁移的 Markdown 文件" width="230">](docs/screenshots/report-documents.png) |
 
 1. 长按笔记并勾选要导出的条目，点「更多 → 导出」，选择 Word（DOCX）、纯文本（TXT）或 Markdown（MD）。
 2. 在 Android 系统文件选择器指定文件名和保存位置。选中多条时，应用按这些笔记在列表中的顺序写入同一个文件。
@@ -98,11 +119,13 @@
 
 [NoteExport](app/src/main/java/com/example/android/notepad/NoteExport.java) 用系统文件选择器获得可写 URI，在后台生成 UTF-8 文本或包含相应 XML 部件的 DOCX。保存成功后，[DocumentStore](app/src/main/java/com/example/android/notepad/DocumentStore.java) 按 URI 记录名称、格式、大小和添加时间。预览会限制读取量。如果系统授权失效或原文件被移动，可在文档页重新添加。
 
+图中文档列表有两条独立的导出记录。分别导出「移动开发实验总览」为 DOCX 和「SQLite 数据库迁移」为 Markdown 后，在「全部」中可以同时看到两份文件，点击文件可预览其内容。
+
 ### 2.5 待办事项
 
-| 待办列表 | 新建待办 |
+| 图 9 待办列表 | 图 10 编辑截止日期 |
 | :---: | :---: |
-| [<img src="docs/screenshots/report-tasks.png" alt="待办首页显示事项数量、搜索、排序和新建入口" width="230">](docs/screenshots/report-tasks.png) | [<img src="docs/screenshots/report-task-editor.png" alt="新建待办对话框可以输入事项并设置截止日期" width="230">](docs/screenshots/report-task-editor.png) |
+| [<img src="docs/screenshots/report-tasks.png" alt="待办列表显示三条未完成事项和两条已完成事项，部分事项有截止日期" width="230">](docs/screenshots/report-tasks.png) | [<img src="docs/screenshots/report-task-editor.png" alt="整理移动开发实验截图的待办编辑对话框显示名称和已设置的截止日期" width="230">](docs/screenshots/report-task-editor.png) |
 
 点「待办 → ＋」输入事项名称，可选截止日期。点条目编辑，勾选后标记为完成，再次操作可恢复为未完成。更多菜单可删除事项。列表支持关键词搜索，按截止日排序时会优先显示有日期的未完成事项，也可按新建顺序查看。设置中的「隐藏已完成待办」只改变显示范围。
 
@@ -110,7 +133,7 @@
 
 ### 2.6 AI 助手、语音记笔记与 Live2D
 
-| AI 语音助手 | 形象预览与切换 |
+| 图 11 AI 语音助手 | 图 12 形象预览与切换 |
 | :---: | :---: |
 | [<img src="docs/screenshots/report-assistant.png" alt="AI 语音助手页展示数字人、七张用法提示卡片、麦克风和发送图标" width="230">](docs/screenshots/report-assistant.png) | [<img src="docs/screenshots/report-avatar.png" alt="Live2D 形象预览下方有下拉菜单和选择按钮" width="230">](docs/screenshots/report-avatar.png) |
 
@@ -131,13 +154,15 @@
 
 ### 2.7 个人页、最近删除和偏好设置
 
-| 个人页 | 最近删除 |
+| 图 13 个人页 | 图 14 最近删除 |
 | :---: | :---: |
 | [<img src="docs/screenshots/report-profile.png" alt="个人页展示本地创作统计、数字人和朗读开关及百炼配置入口" width="230">](docs/screenshots/report-profile.png) | [<img src="docs/screenshots/report-trash.png" alt="最近删除有笔记和文档两个标签，并提示保留 60 天" width="230">](docs/screenshots/report-trash.png) |
 
 「我的」显示笔记、待办、文档、文件夹数量，支持修改本地昵称、开关首页数字人和自动朗读，以及管理百炼连接。「我的 → 其它 → 最近删除」把笔记与移出的文档记录分开显示，支持搜索。删除后 60 天内可在条目上查看删除时间、剩余天数，并选择恢复或永久删除。恢复笔记会保留原有内容和属性。如果原文件夹已经删除，笔记会回到「未分类」。恢复文档会重新显示其索引，能否打开仍取决于原文件及系统授权。
 
-| 设置页面 | 背景颜色 |
+#### 设置与个性化
+
+| 图 15 设置页面 | 图 16 背景颜色 |
 | :---: | :---: |
 | [<img src="docs/screenshots/report-settings.png" alt="设置包含笔记偏好、外观、待办和其它选项" width="230">](docs/screenshots/report-settings.png) | [<img src="docs/screenshots/report-theme.png" alt="主题背景颜色可选薄荷绿、暖米色、浅天蓝、淡紫色" width="230">](docs/screenshots/report-theme.png) |
 
@@ -149,32 +174,9 @@
 
 ### 3.1 功能如何协作
 
-```mermaid
-flowchart LR
-    UI["笔记、待办、文档与助手界面"]
-    Notes["NoteStore 与 FolderStore"]
-    Provider["NotePadProvider"]
-    DB[("笔记、文件夹与文档索引")]
-    Tasks["TaskStore"]
-    TaskDB[("独立待办库")]
-    Documents["NoteExport 与 DocumentStore"]
-    Files["系统文件选择器与文件 URI"]
-    Voice["AssistantEngine 与 AssistantVoice"]
-    Cloud["百炼服务（可选）"]
-    Prefs["WorkspacePrefs"]
-    UI --> Notes
-    Notes --> Provider
-    Provider --> DB
-    UI --> Tasks --> TaskDB
-    UI --> Documents
-    Documents --> Files
-    Documents --> DB
-    UI --> Voice
-    Voice --> Notes
-    Voice --> Tasks
-    Voice --> Cloud
-    UI --> Prefs
-```
+[![笔记、待办、文档与助手界面调用各自的数据模块，助手经用户确认后复用笔记和待办模块](docs/report-architecture.png)](docs/report-architecture.png)
+
+图 17 功能模块与数据流
 
 - **查询和刷新。** Activity 管理入口及编辑和选择状态，列表通过 CursorLoader 在后台读取，卡片适配器负责渲染。数据变化通知让首页与搜索结果刷新，不必每次重新打开页面。
 - **存储边界。** 笔记以 ContentProvider 的 URI 为读写入口。导出的实体文件由系统文档服务管理，数据库只登记索引。助手通过已有的数据访问层保存确认后的操作。
@@ -240,7 +242,14 @@ This content uses sample data owned and copyrighted by Live2D Inc. 渲染使用 
 
 写作面板和助手用法提示更新后，27 项仪器测试通过。另在 Android 14 模拟器核对了卡片行序、写作预览，以及助手示例填入、提交确认和提示重新展开。
 
-## 五、实验总结
+## 五、项目亮点
+
+- **从课堂记录到实验提交。** 笔记可归入多级文件夹，通过标题或正文找回，也可多选导出。生成的文件在「文档」页可筛选和预览。
+- **富文本与旧数据兼容。** 新旧笔记可使用同一编辑器。样式范围与图片引用单独存储，正文仍可直接搜索和导出。
+- **AI 写作和语音都支持确认。** 百炼写作生成后先预览，语音记笔记先生成草稿，用户确认后再应用到笔记。
+- **分类管理与误删恢复。** 置顶突出当前重点，加锁笔记需设备验证，误删的笔记可在 60 天内恢复。
+
+## 六、实验总结
 
 **完成情况。** 两项课程必做功能都落实到了可操作的页面。打开首页就能看到修改时间，进入搜索页可用同一个词比较标题与正文的匹配结果。使用时可以用文字或语音记下内容，按文件夹和标签整理，通过搜索找回，再批量转成可提交的文件。误删的笔记也可从最近删除中找回。
 
